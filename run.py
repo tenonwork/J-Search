@@ -36,6 +36,14 @@ from app.env import load_dotenv
 from app.paths import DASHBOARD_PATH, DASHBOARD_STATIC_DIR
 from app import cv_import, cv_profile, db, export_results, llm_client
 
+# A server started with redirected stdin would otherwise block-buffer the
+# "Retrieved" lines from the background scrape until the process exits.
+for _stream in (sys.stdout, sys.stderr):
+    try:
+        _stream.reconfigure(line_buffering=True)
+    except Exception:
+        pass
+
 # Load local model/provider configuration before reading the host settings.
 load_dotenv()
 
@@ -520,13 +528,23 @@ def run_pipeline_all():
         _pipeline_running = False
 
 
+_PIPELINE_LABELS = {
+    'global': 'Global',
+    'local': 'Local',
+    'all': 'All',
+}
+
+
 def _start_pipeline(mode):
     """Start a pipeline run in the background. Sets the running flag before
     returning so the loading page never sees a false 'done' state."""
     global _pipeline_running
+    label = _PIPELINE_LABELS.get(mode, 'All')
     if _pipeline_running:
+        print(f"{label} run skipped; a scrape is already in progress.", flush=True)
         return False
 
+    print(f"{label} run started", flush=True)
     target = {
         'global': run_pipeline_global,
         'local': run_pipeline_local,

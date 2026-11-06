@@ -103,15 +103,19 @@ def normalize_snapshot(payload):
         raise ExportError(f'Export is limited to {MAX_EXPORT_JOBS} roles.')
 
     exported_at = datetime.now(timezone.utc).replace(microsecond=0).isoformat()
+    view = {
+        'scope': scope,
+        'strictness': strictness,
+        'sort': sort,
+        'count': len(jobs_in),
+    }
+    profile = _text(payload.get('profile'), 80)
+    if profile:
+        view['profile'] = profile
     return {
         'format': fmt,
         'exported_at': exported_at,
-        'view': {
-            'scope': scope,
-            'strictness': strictness,
-            'sort': sort,
-            'count': len(jobs_in),
-        },
+        'view': view,
         'highlight_keywords': _keyword_list(payload.get('highlight_keywords')),
         'jobs': [_job(item) for item in jobs_in],
     }
@@ -144,10 +148,12 @@ def _docx_document(snapshot):
     view = snapshot['view']
     document = Document()
     document.add_heading('J-Search results', level=1)
+    profile = view.get('profile')
     document.add_paragraph(
-        f"{view['scope'].title()} · {view['strictness'].title()} · "
-        f"{_SORTS[view['sort']]} · {view['count']} "
-        f"role{'s' if view['count'] != 1 else ''}"
+        (f"{profile} · " if profile else "")
+        + f"{view['scope'].title()} · {view['strictness'].title()} · "
+        + f"{_SORTS[view['sort']]} · {view['count']} "
+        + f"role{'s' if view['count'] != 1 else ''}"
     )
     document.add_paragraph(f"Exported {snapshot['exported_at']}")
     document.add_paragraph(

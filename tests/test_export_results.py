@@ -62,6 +62,18 @@ class ExportResultsTests(unittest.TestCase):
         self.assertIn('senior', role['red_flags'])
         self.assertIn('react', role['highlights'])
 
+    def test_profile_id_is_recorded_when_the_export_names_a_tier(self):
+        payload = _payload()
+        payload['profile'] = 'local-core'
+        _filename, _content_type, body = export_results.build_export(payload)
+        data = json.loads(body)
+        self.assertEqual(data['view']['profile'], 'local-core')
+
+        _filename, _content_type, docx = export_results.build_export({**payload, 'format': 'docx'})
+        document = Document(BytesIO(docx))
+        text = '\n'.join(paragraph.text for paragraph in document.paragraphs)
+        self.assertIn('local-core', text)
+
     def test_docx_includes_the_same_fields(self):
         filename, content_type, body = export_results.build_export(_payload('docx'))
         document = Document(BytesIO(body))
