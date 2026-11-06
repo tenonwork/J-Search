@@ -24,3 +24,5 @@ env/
 # Legacy root-level generated files
 /dashboard.html
 /jsearch.db
+
+jsearch-tier-profiles.json
