@@ -59,6 +59,43 @@ class GlobalFeedFilterTests(unittest.TestCase):
         self.assertIn("Ships React.", remoteok[0]["desc"])
         self.assertIn("react", remoteok[0]["desc"])
 
+    def test_open_regions_stay_and_country_limits_go(self):
+        for location in ("", "Remote", "Worldwide", "Anywhere", "Africa", "EMEA", "Global"):
+            self.assertTrue(live_jobs.keeps_open_region(location), location)
+        for location in ("United States", "USA", "North America", "UK", "LATAM", "Latin America"):
+            self.assertFalse(live_jobs.keeps_open_region(location), location)
+        self.assertTrue(live_jobs.keeps_open_region("Worldwide, United States"))
+
+    def test_himalayas_drops_non_software_parents(self):
+        self.assertTrue(live_jobs.himalayas_is_software({"parentCategories": []}))
+        self.assertTrue(live_jobs.himalayas_is_software({"parentCategories": ["Engineering"]}))
+        self.assertTrue(live_jobs.himalayas_is_software({"parentCategories": ["Data"]}))
+        self.assertFalse(live_jobs.himalayas_is_software({"parentCategories": ["Sales"]}))
+        self.assertFalse(live_jobs.himalayas_is_software({"parentCategories": ["Email"]}))
+
+    def test_remotive_slugs_prefer_software_and_ai(self):
+        slugs = live_jobs.remotive_category_slugs([
+            {"name": "Software Development", "slug": "software-dev"},
+            {"name": "Sales", "slug": "sales"},
+            {"name": "Artificial Intelligence", "slug": "ai"},
+        ])
+        self.assertEqual(slugs, ["software-dev", "ai"])
+        self.assertEqual(live_jobs.remotive_category_slugs([]), ["software-dev"])
+
+    def test_programming_feed_replaces_the_all_jobs_feed(self):
+        from fetchers.fetch_rss_jobs import RSS_FEEDS
+        feeds = dict(RSS_FEEDS)
+        self.assertEqual(
+            feeds["WeWorkRemotely"],
+            "https://weworkremotely.com/categories/remote-programming-jobs.rss",
+        )
+
+    def test_region_phrases_match(self):
+        self.assertTrue(_matches_skill("this role is us-only", "us-only"))
+        self.assertTrue(_matches_skill("united states only", "united states only"))
+        self.assertTrue(_matches_skill("candidates must be located in texas", "must be located in"))
+        self.assertTrue(_matches_skill("u.s. only applicants", "u.s. only"))
+
     def test_remotive_job_urls_are_not_blocked(self):
         self.assertFalse(_is_blocked('https://remotive.com/remote-jobs/software-engineer-123'))
         self.assertTrue(_is_blocked('https://www.linkedin.com/jobs/view/1'))

@@ -16,6 +16,56 @@ def _strip_html(text):
     return re.sub(r'\s+', ' ', text).strip()
 
 
+_OPEN_REGION = re.compile(r"\b(?:worldwide|anywhere|global|africa|emea)\b", re.IGNORECASE)
+_CLOSED_REGION = re.compile(
+    r"\b(?:united states|usa|u\.s\.a\.|u\.s\.|us|north america|uk|united kingdom|latam|latin america)\b",
+    re.IGNORECASE,
+)
+
+
+def keeps_open_region(location):
+    """Keep worldwide, Africa, and EMEA roles. Drop an explicit US, UK, or LATAM limit.
+
+    An empty location, or one that only says Remote, stays. A board that
+    already says Worldwide is kept even if another region is named beside it.
+    """
+    text = str(location or "").strip()
+    if not text:
+        return True
+    if _OPEN_REGION.search(text):
+        return True
+    if _CLOSED_REGION.search(text):
+        return False
+    return True
+
+
+def himalayas_is_software(job):
+    """Drop Himalayas roles whose parent category is present and not software or AI."""
+    parents = job.get("parentCategories") or []
+    if not parents:
+        return True
+    blob = " ".join(str(parent).lower() for parent in parents)
+    return re.search(r"\b(?:engineering|developer|data|ai)\b", blob) is not None
+
+
+def remotive_category_slugs(categories):
+    """Software Development, plus AI or machine learning when Remotive lists it."""
+    chosen = []
+    for item in categories or []:
+        if not isinstance(item, dict):
+            continue
+        name = str(item.get("name") or "").lower()
+        slug = str(item.get("slug") or "").strip()
+        if not slug:
+            continue
+        if "software" in name or slug in ("software-dev", "software-development"):
+            chosen.append(slug)
+            continue
+        if re.search(r"\b(?:ai|machine learning|artificial intelligence)\b", name) or slug in ("ai", "machine-learning"):
+            chosen.append(slug)
+    return chosen or ["software-dev"]
+
+
 def _fetch_workingnomads():
     """Working Nomads - public JSON feed (most reliable global source)."""
     url = "https://www.workingnomads.com/api/exposed_jobs/"
@@ -39,22 +89,51 @@ def _fetch_workingnomads():
         return []
 
 
+def _remotive_job(job):
+    location = str(job.get("candidate_required_location") or "")
+    if not keeps_open_region(location):
+        return None
+    return {
+        "title": job.get("title", "Untitled Role"),
+        "company": job.get("company_name", "Unknown Company"),
+        "location": "Remote (" + (location or "Global") + ")",
+        "url": job.get("url", "#"),
+        "desc": _strip_html(job.get("description", "") or ""),
+    }
+
+
 def _fetch_remotive():
-    """Remotive API."""
-    url = "https://remotive.com/api/remote-jobs"
+    """Remotive software and AI jobs that are not limited to the US, UK, or LATAM."""
     try:
-        r = requests.get(url, headers=HEADERS, timeout=20)
-        if r.status_code != 200:
-            return []
+        categories = requests.get(
+            "https://remotive.com/api/remote-jobs/categories",
+            headers=HEADERS,
+            timeout=20,
+        )
+        slugs = ["software-dev"]
+        if categories.status_code == 200:
+            payload = categories.json()
+            rows = payload.get("jobs") if isinstance(payload, dict) else payload
+            if isinstance(payload, dict) and not rows:
+                rows = payload.get("categories") or payload.get("data") or []
+            slugs = remotive_category_slugs(rows if isinstance(rows, list) else [])
         jobs = []
-        for job in r.json().get('jobs', []):
-            jobs.append({
-                "title": job.get("title", "Untitled Role"),
-                "company": job.get("company_name", "Unknown Company"),
-                "location": "Remote (" + str(job.get('candidate_required_location', 'Global')) + ")",
-                "url": job.get("url", "#"),
-                "desc": job.get("description", "") or "",
-            })
+        seen = set()
+        for slug in slugs:
+            response = requests.get(
+                "https://remotive.com/api/remote-jobs",
+                headers=HEADERS,
+                params={"category": slug},
+                timeout=20,
+            )
+            if response.status_code != 200:
+                continue
+            for raw in response.json().get("jobs", []):
+                job = _remotive_job(raw)
+                if not job or job["url"] in seen:
+                    continue
+                seen.add(job["url"])
+                jobs.append(job)
         return jobs
     except Exception as e:
         print("  [Global][Remotive] Failed: " + str(e))
@@ -79,25 +158,32 @@ def _himalayas_job(job):
 
 
 def _fetch_himalayas():
-    """Himalayas search API: recent worldwide roles with full descriptions.
-
-    Five pages is enough to change the pool without walking the whole board.
-    """
+    """Worldwide software and machine-learning roles, two pages of each query."""
     url = "https://himalayas.app/jobs/api/search"
     jobs = []
+    seen = set()
     try:
-        for page in range(1, 6):
-            response = requests.get(url, headers=HEADERS, params={
-                "worldwide": "true",
-                "sort": "recent",
-                "page": page,
-            }, timeout=20)
-            if response.status_code != 200:
-                break
-            batch = response.json().get('jobs') or []
-            jobs.extend(_himalayas_job(job) for job in batch)
-            if len(batch) < 20:
-                break
+        for query in ("software engineer", "machine learning"):
+            for page in (1, 2):
+                response = requests.get(url, headers=HEADERS, params={
+                    "worldwide": "true",
+                    "sort": "recent",
+                    "q": query,
+                    "page": page,
+                }, timeout=20)
+                if response.status_code != 200:
+                    break
+                batch = response.json().get("jobs") or []
+                for raw in batch:
+                    if not himalayas_is_software(raw):
+                        continue
+                    job = _himalayas_job(raw)
+                    if job["url"] in seen:
+                        continue
+                    seen.add(job["url"])
+                    jobs.append(job)
+                if len(batch) < 20:
+                    break
         return jobs
     except Exception as e:
         print("  [Global][Himalayas] Failed: " + str(e))
@@ -124,16 +210,24 @@ def _remoteok_jobs(payload):
 
 
 def _fetch_remoteok():
-    """Remote OK public JSON. Descriptions are the full posting."""
+    """Remote OK dev and AI tags. Descriptions are the full posting."""
     url = "https://remoteok.com/api"
+    jobs = []
+    seen = set()
     try:
-        response = requests.get(url, headers=HEADERS, timeout=25)
-        if response.status_code != 200:
-            return []
-        return _remoteok_jobs(response.json())
+        for tag in ("dev", "ai"):
+            response = requests.get(url, headers=HEADERS, params={"tag": tag}, timeout=25)
+            if response.status_code != 200:
+                continue
+            for job in _remoteok_jobs(response.json()):
+                if not keeps_open_region(job.get("location")) or job["url"] in seen:
+                    continue
+                seen.add(job["url"])
+                jobs.append(job)
+        return jobs
     except Exception as e:
         print("  [Global][RemoteOK] Failed: " + str(e))
-        return []
+        return jobs
 
 
 def _fetch_jobicy():
