@@ -226,6 +226,25 @@ def _v2_profile(raw, seen_ids):
         _v2_group(group, "dealbreaker", profile_id, seen_names)
         for group in negative
     ]
+
+    positive_terms = {}
+    for group in groups:
+        for keyword in group["keywords"]:
+            positive_terms.setdefault(keyword, []).append(group["name"])
+    dealbreaker_terms = {}
+    for group in dealbreaker_groups:
+        for keyword in group["keywords"]:
+            dealbreaker_terms.setdefault(keyword, []).append(group["name"])
+
+    warnings = []
+    for keyword in sorted(set(positive_terms) & set(dealbreaker_terms)):
+        warnings.append(
+            f"term {keyword!r} appears in positive group(s) "
+            f"{', '.join(sorted(set(positive_terms[keyword])))} and "
+            f"dealbreaker group(s) "
+            f"{', '.join(sorted(set(dealbreaker_terms[keyword])))}"
+        )
+
     return {
         "id": profile_id,
         "name": name,
@@ -233,6 +252,7 @@ def _v2_profile(raw, seen_ids):
         "tier": tier[:40],
         "groups": groups,
         "dealbreaker_groups": dealbreaker_groups,
+        "warnings": warnings,
     }
 
 

@@ -1,0 +1,30 @@
+{
+  "version": 2,
+  "notes": [
+    "Minimal fixture for the positive/dealbreaker overlap warning. It is intentionally not an error."
+  ],
+  "profiles": [
+    {
+      "id": "overlap",
+      "name": "Overlap",
+      "scope": "global",
+      "tier": "core",
+      "groups": [
+        {
+          "name": "Role-type",
+          "weight": 8,
+          "scope": "title",
+          "keywords": ["intern", "engineer"]
+        }
+      ],
+      "dealbreaker_groups": [
+        {
+          "name": "Internship & graduate",
+          "weight": -40,
+          "scope": "title",
+          "keywords": ["intern"]
+        }
+      ]
+    }
+  ]
+}

@@ -21,6 +21,9 @@ from app.tier_profiles import TierProfileError
 
 
 V2_FIXTURE = Path(__file__).resolve().parent / "fixtures" / "tier-profiles.v2.fixture.json"
+OVERLAP_FIXTURE = (
+    Path(__file__).resolve().parent / "fixtures" / "tier-profiles.v2.overlap.fixture.json"
+)
 
 EXPECTED_V2_GROUPS = {
     "global-core": [
@@ -325,6 +328,48 @@ class V2ProfileTests(unittest.TestCase):
         self.assertEqual(group["weight"], -10)
         self.assertFalse(group["red_flag"])
         self.assertEqual(group["kind"], "dealbreaker")
+
+
+class V2LoaderWarningTests(unittest.TestCase):
+    def test_overlap_is_a_warning_not_an_error(self):
+        profile = tier_profiles.load_v2_profiles(OVERLAP_FIXTURE)[0]
+        self.assertEqual(profile["id"], "overlap")
+        messages = " ".join(profile["warnings"])
+        self.assertIn("intern", messages)
+        self.assertIn("Role-type", messages)
+        self.assertIn("Internship & graduate", messages)
+
+    def test_clean_fixture_has_no_overlap_warnings(self):
+        profiles = tier_profiles.load_v2_profiles(V2_FIXTURE)
+        self.assertTrue(all(not profile["warnings"] for profile in profiles))
+
+
+class TitleScopedDealbreakerTests(unittest.TestCase):
+    def setUp(self):
+        self.config = tier_profiles.v2_scoring_config(
+            "global-core", path=V2_FIXTURE
+        )
+
+    def test_title_scoped_dealbreaker_penalises_a_title_match(self):
+        score, _matches, flags = score_job(
+            _job("Senior Engineer", ""), self.config
+        )
+        self.assertEqual(score, -40)
+        self.assertEqual(flags, ["senior"])
+
+    def test_title_scoped_dealbreaker_ignores_the_same_term_in_the_body(self):
+        score, _matches, flags = score_job(
+            _job("Coordinator", "senior"), self.config
+        )
+        self.assertEqual(score, 0)
+        self.assertEqual(flags, [])
+
+    def test_title_scoped_dealbreaker_ignores_a_teaser_body(self):
+        score, _matches, flags = score_job(
+            _job("Coordinator", "senior", teaser=True), self.config
+        )
+        self.assertEqual(score, 0)
+        self.assertEqual(flags, [])
 
 
 class CustomScoringLimitTests(unittest.TestCase):

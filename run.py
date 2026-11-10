@@ -156,6 +156,9 @@ def _reload_tier_profiles(path=None):
     _v2_profiles = profiles
     _v2_profile_map = {profile['id']: profile for profile in profiles}
     _v2_profiles_error = None
+    for profile in profiles:
+        for warning in profile.get('warnings') or []:
+            print(f"[Profiles] Warning in {profile['id']}: {warning}")
     print(f'[Profiles] Loaded {len(profiles)} v2 tier profiles -> {source}')
     return True
 
