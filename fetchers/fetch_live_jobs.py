@@ -16,6 +16,7 @@ from .fetch_config import (
     planned_request_total,
     rows_for,
 )
+from .fetch_report import SourceReport
 
 _SOFTWARE_ONLY_QUERIES = frozenset({"software engineer", "machine learning"})
 
@@ -97,15 +98,22 @@ def himalayas_is_software(job):
     return re.search(r"\b(?:engineering|developer|data|ai)\b", blob) is not None
 
 
-def _fetch_workingnomads(requester=None):
+def _fetch_workingnomads(requester=None, report=None):
     """Working Nomads - public JSON feed (most reliable global source)."""
     requester = requester or PoliteRequester()
+    report = report or SourceReport("workingnomads")
     try:
         response = requester.get("workingnomads", SOURCE_URLS["workingnomads"])
-        if response is None or response.status_code != 200:
+        if response is None:
+            report.fail("no response")
             return []
+        if response.status_code != 200:
+            report.fail("HTTP " + str(response.status_code))
+            return []
+        payload = _decode_json(response)
+        report.add(len(payload))
         jobs = []
-        for job in _decode_json(response):
+        for job in payload:
             location = job.get('location') or 'Remote'
             jobs.append({
                 "title": job.get("title", "Untitled Role"),
@@ -113,9 +121,11 @@ def _fetch_workingnomads(requester=None):
                 "location": "Remote (" + location + ")",
                 "url": job.get("url", "#"),
                 "desc": _strip_html(job.get("description", "")) + " " + (job.get("tags") or ""),
+                "origin": "workingnomads",
             })
         return jobs
     except Exception as e:
+        report.fail(e)
         print("  [Global][WorkingNomads] Failed: " + str(e))
         return []
 
@@ -134,12 +144,14 @@ def _himalayas_job(job):
         "location": "Remote (" + (", ".join(places) or "Worldwide") + ")",
         "url": job.get("applicationLink") or job.get("guid") or "#",
         "desc": description,
+        "origin": "himalayas",
     }
 
 
-def _fetch_himalayas(requester=None):
+def _fetch_himalayas(requester=None, report=None):
     """Every configured Himalayas query, with the original queries two pages deep."""
     requester = requester or PoliteRequester()
+    report = report or SourceReport("himalayas")
     jobs = []
     seen = set()
     try:
@@ -156,9 +168,14 @@ def _fetch_himalayas(requester=None):
                         "page": page,
                     },
                 )
-                if response is None or response.status_code != 200:
+                if response is None:
+                    report.fail("no response")
+                    break
+                if response.status_code != 200:
+                    report.fail("HTTP " + str(response.status_code))
                     break
                 batch = _decode_json(response).get("jobs") or []
+                report.add(len(batch))
                 for raw in batch:
                     if query in _SOFTWARE_ONLY_QUERIES and not himalayas_is_software(raw):
                         continue
@@ -171,6 +188,7 @@ def _fetch_himalayas(requester=None):
                     break
         return jobs
     except Exception as e:
+        report.fail(e)
         print("  [Global][Himalayas] Failed: " + str(e))
         return jobs
 
@@ -190,13 +208,15 @@ def _remoteok_jobs(payload):
             "location": "Remote (" + str(job.get("location") or "Worldwide") + ")",
             "url": job.get("url") or job.get("apply_url") or "#",
             "desc": _strip_html(job.get("description") or "") + " " + " ".join(str(tag) for tag in tags),
+            "origin": "remoteok",
         }))
     return jobs
 
 
-def _fetch_remoteok(requester=None):
+def _fetch_remoteok(requester=None, report=None):
     """Remote OK's verified tags, deduplicated by job URL."""
     requester = requester or PoliteRequester()
+    report = report or SourceReport("remoteok")
     jobs = []
     seen = set()
     try:
@@ -206,15 +226,25 @@ def _fetch_remoteok(requester=None):
                 SOURCE_URLS["remoteok"],
                 params={"tag": tag},
             )
-            if response is None or response.status_code != 200:
+            if response is None:
+                report.fail("no response")
                 continue
-            for job in _remoteok_jobs(_decode_json(response)):
+            if response.status_code != 200:
+                report.fail("HTTP " + str(response.status_code))
+                continue
+            payload = _decode_json(response)
+            report.add(sum(
+                1 for item in payload
+                if isinstance(item, dict) and item.get("position")
+            ))
+            for job in _remoteok_jobs(payload):
                 if not keeps_open_region(job.get("location")) or job["url"] in seen:
                     continue
                 seen.add(job["url"])
                 jobs.append(job)
         return jobs
     except Exception as e:
+        report.fail(e)
         print("  [Global][RemoteOK] Failed: " + str(e))
         return jobs
 
@@ -233,12 +263,14 @@ def _jobicy_job(job):
             job.get("jobDescription") or job.get("description")
             or job.get("jobExcerpt") or ""
         ),
+        "origin": "jobicy",
     }
 
 
-def _fetch_jobicy(requester=None):
+def _fetch_jobicy(requester=None, report=None):
     """Jobicy's public /api/jobs feed: the base list plus documented tag filters."""
     requester = requester or PoliteRequester()
+    report = report or SourceReport("jobicy")
     jobs = []
     seen = set()
     try:
@@ -255,10 +287,15 @@ def _fetch_jobicy(requester=None):
                 SOURCE_URLS["jobicy"],
                 params=params,
             )
-            if response is None or response.status_code != 200:
+            if response is None:
+                report.fail("no response")
+                continue
+            if response.status_code != 200:
+                report.fail("HTTP " + str(response.status_code))
                 continue
             data = _decode_json(response)
             raw = data.get('jobs', []) if isinstance(data, dict) else data
+            report.add(len(raw))
             for item in raw:
                 job = _jobicy_job(item)
                 if job["url"] in seen:
@@ -267,12 +304,17 @@ def _fetch_jobicy(requester=None):
                 jobs.append(job)
         return jobs
     except Exception as e:
+        report.fail(e)
         print("  [Global][Jobicy] Failed: " + str(e))
         return jobs
 
 
-def get_live_remote_jobs():
-    """Fetch live remote jobs from every reachable global source, in parallel."""
+def get_live_remote_jobs(return_stats=False):
+    """Fetch live remote jobs from every reachable global source, in parallel.
+
+    ``return_stats`` returns ``(jobs, {source: {fetched, error}})`` for the run
+    table. The default stays a plain list for existing callers.
+    """
     print("  [Global] Fetching from remote job sources...")
     counts = planned_request_counts()
     plan = ", ".join(
@@ -286,30 +328,43 @@ def get_live_remote_jobs():
         )
 
     requester = PoliteRequester()
+    reports = {
+        key: SourceReport(key)
+        for key in ("workingnomads", "jobicy", "himalayas", "remoteok")
+    }
     fetchers = [
-        ("WorkingNomads", _fetch_workingnomads),
-        ("Jobicy", _fetch_jobicy),
-        ("Himalayas", _fetch_himalayas),
-        ("RemoteOK", _fetch_remoteok),
+        ("WorkingNomads", "workingnomads", _fetch_workingnomads),
+        ("Jobicy", "jobicy", _fetch_jobicy),
+        ("Himalayas", "himalayas", _fetch_himalayas),
+        ("RemoteOK", "remoteok", _fetch_remoteok),
     ]
 
     all_jobs = []
     with ThreadPoolExecutor(max_workers=len(fetchers)) as executor:
         futures = {
-            executor.submit(fn, requester): name for name, fn in fetchers
+            executor.submit(fn, requester, reports[key]): (name, key)
+            for name, key, fn in fetchers
         }
         for future in as_completed(futures):
-            name = futures[future]
+            name, key = futures[future]
+            report = reports[key]
             try:
                 jobs = future.result()
+                if jobs and not report.fetched:
+                    report.add(len(jobs))
                 if jobs:
                     print("  [Global][" + name + "] Retrieved " + str(len(jobs)) + " postings.")
                     all_jobs.extend(jobs)
             except Exception as e:
+                report.fail(e)
                 print("  [Global][" + name + "] Error: " + str(e))
 
     print(
         "  [Global] Requests made: " + str(requester.requests_made)
         + " / cap " + str(requester.budget.max_total) + "."
     )
+    if return_stats:
+        return all_jobs, {
+            key: report.as_dict() for key, report in reports.items()
+        }
     return all_jobs

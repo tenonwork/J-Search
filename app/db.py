@@ -474,6 +474,18 @@ def init_db():
         attempts INTEGER NOT NULL DEFAULT 0,
         fetched_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
     )''')
+    c.execute('''CREATE TABLE IF NOT EXISTS batch_stats(
+        batch_id TEXT NOT NULL,
+        source TEXT NOT NULL,
+        fetched INTEGER NOT NULL DEFAULT 0,
+        kept INTEGER NOT NULL DEFAULT 0,
+        strict INTEGER NOT NULL DEFAULT 0,
+        redflag INTEGER NOT NULL DEFAULT 0,
+        below10 INTEGER NOT NULL DEFAULT 0,
+        error TEXT NOT NULL DEFAULT '',
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        PRIMARY KEY(batch_id, source)
+    )''')
     detail_columns = {
         row['name']
         for row in c.execute('PRAGMA table_info(local_detail_cache)').fetchall()
@@ -837,6 +849,62 @@ def set_latest_batch(source, batch_id):
     batches = get_latest_batches()
     batches[source] = batch_id
     return set_setting(LATEST_BATCH_SETTING, batches)
+
+
+def _stat_int(value):
+    try:
+        return max(0, int(value))
+    except (TypeError, ValueError):
+        return 0
+
+
+def save_batch_stats(batch_id, rows):
+    """Persist one per-source stats row per batch, additively.
+
+    Re-running the same batch id replaces its rows rather than duplicating
+    them. Callers pass dicts with ``source`` plus any of the count fields.
+    """
+    if not isinstance(batch_id, str) or not batch_id:
+        return 0
+    init_db()
+    conn = get_conn()
+    c = conn.cursor()
+    saved = 0
+    for row in rows or []:
+        if not isinstance(row, dict):
+            continue
+        source = str(row.get("source") or "").strip()
+        if not source:
+            continue
+        c.execute('''INSERT OR REPLACE INTO batch_stats(
+                batch_id, source, fetched, kept, strict, redflag, below10, error)
+            VALUES(?,?,?,?,?,?,?,?)''',
+            (batch_id, source, _stat_int(row.get("fetched")),
+             _stat_int(row.get("kept")), _stat_int(row.get("strict")),
+             _stat_int(row.get("redflag")), _stat_int(row.get("below10")),
+             str(row.get("error") or "")))
+        saved += 1
+    conn.commit()
+    conn.close()
+    return saved
+
+
+def get_batch_stats(batch_id=None):
+    """Read persisted per-source stats, newest batch first when unfiltered."""
+    init_db()
+    conn = get_conn()
+    c = conn.cursor()
+    if batch_id:
+        c.execute('''SELECT batch_id, source, fetched, kept, strict, redflag,
+                below10, error, created_at FROM batch_stats
+            WHERE batch_id=? ORDER BY source''', (batch_id,))
+    else:
+        c.execute('''SELECT batch_id, source, fetched, kept, strict, redflag,
+                below10, error, created_at FROM batch_stats
+            ORDER BY batch_id DESC, source''')
+    rows = [dict(row) for row in c.fetchall()]
+    conn.close()
+    return rows
 
 
 def get_candidate_profile():

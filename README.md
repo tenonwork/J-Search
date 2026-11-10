@@ -45,7 +45,7 @@ The pipeline is split into five decoupled layers:
 | Global | Jobicy | Public JSON API | Base feed plus documented `tag=` filters for the profile union. Credit "Jobicy" and link every card to the original posting; liveness uses Jobicy's status endpoint |
 | Global | Himalayas | Public JSON API | Every configured query; the original software/ML searches stay two pages deep, broadened searches use one. Apply links use the API's supplied `applicationLink`; expired roles are dropped. Credit "Himalayas" |
 | Global | Remote OK | Public JSON API | Verified `dev`, `ai`, `full-stack`, `typescript`, `react`, `support`, `devops`, `instructor` and `education` tags, full descriptions. US, UK, and LATAM-only roles are dropped. Mention "Remote OK" and link back when sharing |
-| Global | We Work Remotely | RSS feed | Programming category only. No region filter. Short summaries are teasers and scored from the title. Credit "We Work Remotely" |
+| Global | We Work Remotely | RSS feeds | Four verified category feeds: full-stack, back-end, front-end and DevOps/sysadmin. Cross-feed duplicates are removed and the entry cap is 200. No region filter. Short summaries are teasers and scored from the title. Credit "We Work Remotely" |
 | Local | BrighterMonday | HTML scraping | Front-page listing links; title-only teasers. Its terms prohibit detail-page scraping without written consent |
 | Local | JobsInKenya | HTML scraping | Front-page `/job/` links, then missing detail pages are fetched once and cached by URL (max 60 per run, override with `JSEARCH_DETAIL_FETCH_LIMIT`; 2 workers, 1s gap, 10s timeout) |
 | Local | MyJobMag | HTML scraping | Static public `/jobs` listing; its terms do not prohibit use. No login or JavaScript rendering needed |
@@ -78,6 +78,7 @@ Coverage is decided by the fetchers, not by the scoring controls:
 * **Local breadth** comes from the front page of each configured board, the optional discovery searches, JobsInKenya detail enrichment, MyJobMag's static listing, and the enabled watched career pages (first page of role links, up to 25 detail pages per site). On startup, 20 bundled Local discovery searches are added to the settings table idempotently; existing searches keep their order and wording, and the career-page watchlist is never touched.
 * **Not coverage controls:** keywords, weights, strictness and the tier-profile selector. They change scores, highlights, hide rules and what the dashboard displays, but they never change what is fetched. A profile switch is a read-time re-score; it does not trigger a scrape and does not rewrite the keyword table.
 * **Batch scope:** a Local run adds or refreshes the roles it returns. Rows from earlier Local runs that are still in SQLite remain visible with their original `batch_id`; a row returned again is re-stamped with the latest run.
+* **Run table:** every Global run records one row per source in `batch_stats` with raw items fetched, roles kept after filtering and dedupe, Strict-visible roles, roles with red flags, roles scoring below 10, and the first fetch error. The same table prints in the terminal after the batch is stored, so a silent source failure is visible without opening the database.
 
 ## Scoring Engine
 
@@ -276,6 +277,7 @@ If the endpoint is unreachable, the import fails with a provider-aware message. 
 | `keywords` | `id`, `scope` (`global`/`local`), `value`, `weight_group` (one of the five groups, or empty), `type` (`focus`/`exclude`/`score`), `enabled` (1 = active, 0 = paused) — unique on `(scope, value)` |
 | `settings` | `key` (primary key), `value` (JSON), `updated_at` — shared scoring weights, `keyword_workspace_version`, `active_profile`, `latest_batch`, candidate profile and watched local sources |
 | `jobs` | `id`, `title`, `company`, `location`, `url` (unique), `description`, `source`, `score`, `matches`, `redflags`, `teaser`, `fetched_at`, `batch_id`, `fetched_under_profile` |
+| `batch_stats` | `batch_id`, `source` (primary key together), `fetched`, `kept`, `strict`, `redflag`, `below10`, `error`, `created_at` — per-source run table; re-running a batch id replaces its rows |
 | `local_detail_cache` | `url` (primary key), `description`, `status` (`ok`/`failed`), `fetched_at` - attempted JobsInKenya detail URLs are never refetched |
 | `decisions` | `job_key` (primary key), `status` (`applied`/`dismissed`), `reason`, `note`, `title`, `company`, `location`, `url`, `source`, `score`, `profile_name`, `applied_at`, `created_at`, `updated_at` |
 
@@ -357,6 +359,7 @@ Node.js 18 or newer is required. The build writes fixed-name assets (`app.js`, `
 ├── fetchers/
 │   ├── fetch_live_jobs.py           # Global API sources
 │   ├── fetch_rss_jobs.py            # Global RSS feeds
+│   ├── fetch_report.py              # Per-source fetch counters for the run table
 │   ├── fetch_local_merchants.py     # Local Kenyan board scrapers
 │   ├── fetch_career_sites.py        # Watched career pages and short-link resolution
 │   └── local_common.py              # Shared local-source headers and text helpers
@@ -365,6 +368,7 @@ Node.js 18 or newer is required. The build writes fixed-name assets (`app.js`, `
 │   ├── test_profile.py              # Stdlib unittest suite for the profile pipeline
 │   ├── test_scoring_groups.py        # Scopes, boundaries, v2 exact scoring and regression checks
 │   ├── test_profile_metadata.py      # Migration backup, batch/profile metadata and read-time re-score
+│   ├── test_observability.py         # Run-table counts, WWR dates/dedupe and failure isolation
 │   ├── test_cv_import.py            # PDF/DOCX/TXT extraction and limit tests
 │   ├── test_env.py                  # .env parsing and precedence tests
 │   ├── test_llm_client.py           # Config redaction and model error tests

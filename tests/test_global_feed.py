@@ -75,10 +75,19 @@ class GlobalFeedFilterTests(unittest.TestCase):
 
     def test_programming_feed_replaces_the_all_jobs_feed(self):
         from fetchers.fetch_rss_jobs import RSS_FEEDS
-        feeds = dict(RSS_FEEDS)
+        urls = [url for _name, url in RSS_FEEDS]
         self.assertEqual(
-            feeds["WeWorkRemotely"],
+            urls,
+            [
+                "https://weworkremotely.com/categories/remote-full-stack-programming-jobs.rss",
+                "https://weworkremotely.com/categories/remote-back-end-programming-jobs.rss",
+                "https://weworkremotely.com/categories/remote-front-end-programming-jobs.rss",
+                "https://weworkremotely.com/categories/remote-devops-sysadmin-jobs.rss",
+            ],
+        )
+        self.assertNotIn(
             "https://weworkremotely.com/categories/remote-programming-jobs.rss",
+            urls,
         )
 
     def test_region_phrases_match(self):

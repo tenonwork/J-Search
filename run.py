@@ -680,7 +680,77 @@ def _workspace_payload():
     }
 
 
-def _store_batch(jobs, source):
+def _build_batch_stats(scored, fetch_stats, strict_min):
+    """One run-table row per source for the stored batch.
+
+    ``fetched`` comes from the fetcher's raw item count. The remaining counts
+    are measured after noise filtering and dedupe, so they describe what the
+    dashboard can actually see. Jobs from an unlabelled origin still get a
+    row instead of being silently dropped from the table.
+    """
+    rows = {}
+    for source, stats in (fetch_stats or {}).items():
+        stats = stats or {}
+        rows[source] = {
+            'source': source,
+            'fetched': stats.get('fetched', 0),
+            'kept': 0,
+            'strict': 0,
+            'redflag': 0,
+            'below10': 0,
+            'error': stats.get('error', '') or '',
+        }
+
+    for job in scored:
+        origin = str(job.get('origin') or 'unknown')
+        row = rows.setdefault(origin, {
+            'source': origin,
+            'fetched': 0,
+            'kept': 0,
+            'strict': 0,
+            'redflag': 0,
+            'below10': 0,
+            'error': '',
+        })
+        score = job.get('score') or 0
+        red_flags = job.get('redFlags') or []
+        row['kept'] += 1
+        if red_flags:
+            row['redflag'] += 1
+        if score < 10:
+            row['below10'] += 1
+        if not red_flags and score >= strict_min:
+            row['strict'] += 1
+
+    return [rows[key] for key in sorted(rows)]
+
+
+def _print_batch_stats(rows, batch_id=''):
+    """Print the per-source run table for the terminal log."""
+    if not rows:
+        return
+    heading = '  Run table'
+    if batch_id:
+        heading += f' ({batch_id})'
+    print()
+    print(heading + ':')
+    print(
+        f"    {'source':<16}{'fetched':>8}{'kept':>7}{'strict':>8}"
+        f"{'redflag':>9}{'<10':>6}  error"
+    )
+    for row in rows:
+        error = str(row.get('error') or '')
+        if len(error) > 100:
+            error = error[:97] + '...'
+        print(
+            f"    {str(row.get('source', '')):<16}"
+            f"{row.get('fetched', 0):>8}{row.get('kept', 0):>7}"
+            f"{row.get('strict', 0):>8}{row.get('redflag', 0):>9}"
+            f"{row.get('below10', 0):>6}  {error}"
+        )
+
+
+def _store_batch(jobs, source, fetch_stats=None):
     """Score, store and stamp one run's jobs with a fresh batch id."""
     batch_id = db.new_batch_id()
     config = _config_for(source)
@@ -688,6 +758,14 @@ def _store_batch(jobs, source):
     scored = _score_for_storage(jobs, source, batch_id, profile_id)
     db.save_jobs(scored, source, batch_id=batch_id, profile_id=profile_id)
     db.set_latest_batch(source, batch_id)
+    if fetch_stats is not None:
+        strict_min = _config_for(source, 'strict').get('min_score_remote', 10)
+        rows = _build_batch_stats(scored, fetch_stats, strict_min)
+        try:
+            db.save_batch_stats(batch_id, rows)
+        except Exception as exc:
+            print('[DB] Could not store the run table:', exc)
+        _print_batch_stats(rows, batch_id)
     return scored
 
 
@@ -699,14 +777,17 @@ def run_pipeline_global():
         print("  J-Search Pipeline Starting (GLOBAL)")
         print("=" * 50)
 
-        remote_jobs = get_live_remote_jobs()
-        rss_jobs = get_rss_remote_jobs()
+        remote_jobs, live_stats = get_live_remote_jobs(return_stats=True)
+        rss_jobs, rss_stats = get_rss_remote_jobs(return_stats=True)
+        fetch_stats = {**live_stats, **rss_stats}
 
         all_remote_combined = remote_jobs + rss_jobs
         all_remote = without_global_noise(_deduplicate_jobs(all_remote_combined))
         _global_jobs = all_remote
         try:
-            _global_jobs = _store_batch(all_remote, 'global')
+            _global_jobs = _store_batch(
+                all_remote, 'global', fetch_stats=fetch_stats
+            )
             db.delete_jobs_not_in('global', [job.get('url') for job in _global_jobs])
         except Exception as exc:
             print('[DB] Could not store the Global batch:', exc)
@@ -753,8 +834,9 @@ def run_pipeline_all():
         print("  J-Search Pipeline Starting (ALL)")
         print("=" * 50)
 
-        remote_jobs = get_live_remote_jobs()
-        rss_jobs = get_rss_remote_jobs()
+        remote_jobs, live_stats = get_live_remote_jobs(return_stats=True)
+        rss_jobs, rss_stats = get_rss_remote_jobs(return_stats=True)
+        fetch_stats = {**live_stats, **rss_stats}
         local_leads = _fetch_local_jobs()
 
         all_remote_combined = remote_jobs + rss_jobs
@@ -763,7 +845,9 @@ def run_pipeline_all():
         _global_jobs = all_remote
         _local_jobs = all_local
         try:
-            _global_jobs = _store_batch(all_remote, 'global')
+            _global_jobs = _store_batch(
+                all_remote, 'global', fetch_stats=fetch_stats
+            )
             db.delete_jobs_not_in('global', [job.get('url') for job in _global_jobs])
             _local_jobs = _store_batch(all_local, 'local')
         except Exception as exc:

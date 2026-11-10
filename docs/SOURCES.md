@@ -39,7 +39,7 @@ and what attribution each retained source requires.
 | Jobicy | Public JSON API `/api/jobs` | Credit "Jobicy" and link every card to the original posting | Base feed plus documented `tag=` filters; use Jobicy's status endpoint for liveness |
 | Himalayas | Public JSON API `/jobs/api/search` | Credit "Himalayas"; use the supplied `applicationLink` | Apply links must stay on the API-provided URL; drop expired roles |
 | Remote OK | Public JSON API `/api` | Mention "Remote OK" and link back to Remote OK when sharing | Verified tags only; the first JSON item is a legal banner, not a job |
-| We Work Remotely | Public RSS category feeds | Credit "We Work Remotely" and link to the original posting | Programming and engineering categories; short summaries are teasers |
+| We Work Remotely | Public RSS category feeds | Credit "We Work Remotely" and link to the original posting | Four verified feeds: full-stack, back-end, front-end and DevOps/sysadmin; short summaries are teasers |
 
 The dashboard footer implements the visible credit. `SOURCE_ATTRIBUTION` in
 `fetchers/fetch_config.py` is the machine-readable copy used by tests.

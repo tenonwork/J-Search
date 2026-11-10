@@ -40,7 +40,7 @@ class SourceRetentionTests(unittest.TestCase):
         called = []
 
         def stub(name):
-            def fetch(_requester=None):
+            def fetch(_requester=None, _report=None):
                 called.append(name)
                 return []
             return fetch
@@ -57,10 +57,10 @@ class SourceRetentionTests(unittest.TestCase):
             {'WorkingNomads', 'Jobicy', 'Himalayas', 'RemoteOK'},
         )
 
-    def test_only_the_retained_rss_feed_is_requested(self):
+    def test_only_the_retained_rss_feeds_are_requested(self):
         calls = []
 
-        def fake_feed(name, url):
+        def fake_feed(name, url, report=None):
             calls.append((name, url))
             return []
 
@@ -68,8 +68,12 @@ class SourceRetentionTests(unittest.TestCase):
             jobs = rss.get_rss_remote_jobs()
 
         self.assertEqual(jobs, [])
-        self.assertEqual([name for name, _url in calls], ['WeWorkRemotely'])
-        self.assertEqual(len(calls), 1)
+        self.assertEqual({name for name, _url in calls}, {'WeWorkRemotely'})
+        self.assertEqual(
+            {url for _name, url in calls},
+            {url for _name, url in rss.RSS_FEEDS},
+        )
+        self.assertEqual(len(calls), 4)
 
 
 class AttributionTests(unittest.TestCase):
