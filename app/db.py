@@ -415,13 +415,15 @@ def _ensure_keyword_workspace(c):
 def init_db():
     new_job_columns = ('batch_id', 'fetched_under_profile')
     new_decision_columns = ('profile_name',)
+    new_detail_columns = ('attempts',)
     existing_job_columns = _table_columns(DB_PATH, 'jobs')
     existing_decision_columns = _table_columns(DB_PATH, 'decisions')
-    if existing_job_columns is not None or existing_decision_columns is not None:
-        _backup_before_migration((
-            (existing_job_columns, new_job_columns),
-            (existing_decision_columns, new_decision_columns),
-        ))
+    existing_detail_columns = _table_columns(DB_PATH, 'local_detail_cache')
+    _backup_before_migration((
+        (existing_job_columns, new_job_columns),
+        (existing_decision_columns, new_decision_columns),
+        (existing_detail_columns, new_detail_columns),
+    ))
 
     conn = get_conn()
     c = conn.cursor()
@@ -468,8 +470,21 @@ def init_db():
         url TEXT PRIMARY KEY,
         description TEXT NOT NULL DEFAULT '',
         status TEXT NOT NULL DEFAULT '',
+        attempts INTEGER NOT NULL DEFAULT 0,
         fetched_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
     )''')
+    detail_columns = {
+        row['name']
+        for row in c.execute('PRAGMA table_info(local_detail_cache)').fetchall()
+    }
+    if 'attempts' not in detail_columns:
+        c.execute(
+            'ALTER TABLE local_detail_cache '
+            'ADD COLUMN attempts INTEGER NOT NULL DEFAULT 0'
+        )
+        c.execute(
+            "UPDATE local_detail_cache SET attempts=1 WHERE status='failed'"
+        )
     c.execute('CREATE INDEX IF NOT EXISTS idx_decisions_status ON decisions(status)')
     job_columns = {row['name'] for row in c.execute('PRAGMA table_info(jobs)').fetchall()}
     if 'teaser' not in job_columns:
@@ -987,30 +1002,40 @@ def seed_discovery_queries(defaults=None):
 
 
 def get_local_detail_cache():
-    """URLs whose JobsInKenya detail page was already attempted."""
+    """JobsInKenya detail attempts, including the retry counter and last try."""
     init_db()
     conn = get_conn()
     c = conn.cursor()
-    c.execute('SELECT url, description, status FROM local_detail_cache')
+    c.execute(
+        'SELECT url, description, status, attempts, fetched_at '
+        'FROM local_detail_cache'
+    )
     rows = c.fetchall()
     conn.close()
     return {
         row['url']: {
             'description': row['description'] or '',
             'status': row['status'] or '',
+            'attempts': int(row['attempts'] or 0),
+            'fetched_at': row['fetched_at'] or '',
         }
         for row in rows
     }
 
 
 def save_local_detail_entries(entries):
-    """Cache detail results by URL. Existing rows are never replaced."""
+    """Upsert detail results by URL.
+
+    Successes stay permanent. A failed URL can be updated by a later retry,
+    but an existing success is never replaced by a failure.
+    """
     cleaned = []
     for entry in entries or []:
         if isinstance(entry, dict):
             url = str(entry.get('url') or '').strip()
             description = str(entry.get('description') or '')
             status = str(entry.get('status') or '')
+            attempts = entry.get('attempts', 0)
         else:
             try:
                 url, description, status = entry
@@ -1019,24 +1044,38 @@ def save_local_detail_entries(entries):
             url = str(url or '').strip()
             description = str(description or '')
             status = str(status or '')
+            attempts = 0
+        try:
+            attempts = max(0, int(attempts or 0))
+        except (TypeError, ValueError):
+            attempts = 0
+        if status == 'failed':
+            attempts = max(1, attempts)
         if url:
-            cleaned.append((url, description, status))
+            cleaned.append((url, description, status, attempts))
     if not cleaned:
         return 0
     init_db()
     conn = get_conn()
     c = conn.cursor()
-    inserted = 0
-    for url, description, status in cleaned:
+    changed = 0
+    for url, description, status, attempts in cleaned:
         c.execute(
-            '''INSERT OR IGNORE INTO local_detail_cache(url, description, status)
-               VALUES(?,?,?)''',
-            (url, description, status),
+            '''INSERT INTO local_detail_cache(
+                   url, description, status, attempts, fetched_at)
+               VALUES(?,?,?,?,CURRENT_TIMESTAMP)
+               ON CONFLICT(url) DO UPDATE SET
+                   description=excluded.description,
+                   status=excluded.status,
+                   attempts=excluded.attempts,
+                   fetched_at=CURRENT_TIMESTAMP
+               WHERE local_detail_cache.status != 'ok' ''',
+            (url, description, status, attempts),
         )
-        inserted += c.rowcount
+        changed += c.rowcount
     conn.commit()
     conn.close()
-    return inserted
+    return changed
 
 
 def get_decision_reason_counts():

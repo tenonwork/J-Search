@@ -3,10 +3,16 @@ import re
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
+from datetime import datetime, timedelta, timezone
 
 import requests
 from bs4 import BeautifulSoup
 
+from .fetch_config import (
+    DISCOVERY_MAX_CONSECUTIVE_FAILURES,
+    DISCOVERY_QUERY_DELAY_SECONDS,
+    expected_discovery_seconds,
+)
 from .local_common import (
     HEADERS,
     LOCAL_DESCRIPTION_LIMIT,
@@ -41,6 +47,8 @@ DETAIL_FETCH_LIMIT = 60
 DETAIL_CONCURRENCY = 2
 DETAIL_DELAY_SECONDS = 1.0
 DETAIL_TIMEOUT = 10
+DETAIL_FAILURE_RETRY_SECONDS = 24 * 60 * 60
+DETAIL_MAX_ATTEMPTS = 3
 
 
 def detail_fetch_limit():
@@ -49,6 +57,17 @@ def detail_fetch_limit():
         return max(0, int(os.environ.get("JSEARCH_DETAIL_FETCH_LIMIT", DETAIL_FETCH_LIMIT)))
     except (TypeError, ValueError):
         return DETAIL_FETCH_LIMIT
+
+
+def _format_duration(seconds):
+    seconds = max(0.0, float(seconds))
+    if seconds < 60:
+        return f"{seconds:.1f}s"
+    minutes = int(seconds // 60)
+    remainder = seconds - (minutes * 60)
+    if remainder:
+        return f"{minutes}m {remainder:.0f}s"
+    return f"{minutes}m"
 
 
 def _scrape_brightermonday():
@@ -181,13 +200,36 @@ def get_myjobmag_jobs():
     return mark_title_only_teasers(jobs)
 
 
+_DDG_CHALLENGE_MARKERS = (
+    "anomaly",
+    "unusual traffic",
+    "captcha",
+    "not a robot",
+    "automated requests",
+    "challenge-form",
+    "bots use duckduckgo",
+)
+
+
+def _ddg_is_challenged(response):
+    """True when DuckDuckGo returned a block page rather than search results."""
+    if response.status_code in (403, 429, 503):
+        return True
+    body = str(getattr(response, "text", "") or "").lower()
+    return any(marker in body for marker in _DDG_CHALLENGE_MARKERS)
+
+
 def _scrape_ddg(query):
     """DuckDuckGo HTML search - optional extra source."""
     jobs = []
     try:
         r = requests.post("https://html.duckduckgo.com/html/",
                           data={'q': query}, headers=HEADERS, timeout=15)
+        if _ddg_is_challenged(r):
+            print('    [Discovery] Challenged or blocked response for "' + query + '".')
+            return jobs
         if r.status_code != 200:
+            print('    [Discovery] HTTP ' + str(r.status_code) + ' for "' + query + '".')
             return jobs
         soup = BeautifulSoup(r.text, 'html.parser')
         for result in soup.find_all('div', class_='result'):
@@ -207,8 +249,8 @@ def _scrape_ddg(query):
                 "url": href,
                 "desc": snippet[:LOCAL_DESCRIPTION_LIMIT],
             })
-    except Exception:
-        pass
+    except Exception as exc:
+        print('    [Discovery] Failed for "' + query + '": ' + str(exc))
     return jobs
 
 
@@ -254,11 +296,40 @@ class _DetailSpacer:
             time.sleep(start - now)
 
 
-def _cached_description(cache, url):
+def _cache_entry(cache, url):
     entry = (cache or {}).get(url)
-    if not isinstance(entry, dict):
-        return None, ''
-    return str(entry.get('status') or ''), str(entry.get('description') or '')
+    return entry if isinstance(entry, dict) else {}
+
+
+def _cache_attempts(entry):
+    try:
+        return max(0, int((entry or {}).get('attempts') or 0))
+    except (TypeError, ValueError):
+        return 0
+
+
+def _parse_cache_time(value):
+    """Read the SQLite timestamp or the ISO timestamp kept in memory."""
+    if isinstance(value, datetime):
+        parsed = value
+    else:
+        text = str(value or '').strip()
+        if not text:
+            return None
+        try:
+            parsed = datetime.fromisoformat(text.replace('Z', '+00:00'))
+        except ValueError:
+            return None
+    if parsed.tzinfo is None:
+        parsed = parsed.replace(tzinfo=timezone.utc)
+    return parsed.astimezone(timezone.utc)
+
+
+def _failure_retry_due(entry, now):
+    last_attempt = _parse_cache_time((entry or {}).get('fetched_at'))
+    if last_attempt is None:
+        return True
+    return now >= last_attempt + timedelta(seconds=DETAIL_FAILURE_RETRY_SECONDS)
 
 
 def _has_stored_description(job, stored):
@@ -277,19 +348,24 @@ def enrich_jobsinkenya_descriptions(
     on_result=None,
     delay=DETAIL_DELAY_SECONDS,
     concurrency=DETAIL_CONCURRENCY,
+    now=None,
 ):
     """Fill missing JobsInKenya descriptions without ever dropping a row.
 
-    ``cache`` is the persisted URL cache (including failed attempts), and
-    ``stored`` is the description already in the jobs table. A URL in either
-    place is never fetched again. A failed fetch leaves the title as the
-    description and sets ``teaser``.
+    ``cache`` is the persisted URL cache. A successful URL stays cached
+    permanently. A failed URL is eligible again after 24 hours, for at most
+    three attempts, after which it is treated as permanent. A failed fetch
+    leaves the title as the description and sets ``teaser``.
     """
     cache = cache if isinstance(cache, dict) else {}
     stored = stored if isinstance(stored, dict) else {}
     fetch = fetch or fetch_jobsinkenya_detail
     limit = detail_fetch_limit() if limit is None else max(0, int(limit))
     concurrency = max(1, min(2, int(concurrency or 1)))
+    now = now or datetime.now(timezone.utc)
+    if now.tzinfo is None:
+        now = now.replace(tzinfo=timezone.utc)
+    now = now.astimezone(timezone.utc)
 
     candidates = []
     for job in jobs or []:
@@ -298,14 +374,13 @@ def enrich_jobsinkenya_descriptions(
                 job['teaser'] = True
             continue
         url = str(job.get('url') or '').strip()
-        status, cached = _cached_description(cache, url)
-        if status:
-            if status == 'ok' and cached:
-                job['desc'] = cached[:LOCAL_DESCRIPTION_LIMIT]
-                job['teaser'] = False
-            else:
-                job['desc'] = job.get('title') or ''
-                job['teaser'] = True
+        entry = _cache_entry(cache, url)
+        status = str(entry.get('status') or '')
+        cached = str(entry.get('description') or '')
+        attempts = _cache_attempts(entry)
+        if status == 'ok' and cached:
+            job['desc'] = cached[:LOCAL_DESCRIPTION_LIMIT]
+            job['teaser'] = False
             continue
         if _has_stored_description(job, stored):
             job['desc'] = clean_text(stored[job['url']])[:LOCAL_DESCRIPTION_LIMIT]
@@ -314,7 +389,16 @@ def enrich_jobsinkenya_descriptions(
         if not is_title_only(job):
             job['teaser'] = False
             continue
-        candidates.append(job)
+        if status == 'failed':
+            if attempts >= DETAIL_MAX_ATTEMPTS:
+                job['desc'] = job.get('title') or ''
+                job['teaser'] = True
+                continue
+            if not _failure_retry_due(entry, now):
+                job['desc'] = job.get('title') or ''
+                job['teaser'] = True
+                continue
+        candidates.append((job, attempts))
 
     if limit and len(candidates) > limit:
         print(
@@ -326,38 +410,61 @@ def enrich_jobsinkenya_descriptions(
     if candidates:
         spacer = _DetailSpacer(delay)
 
-        def work(job):
+        def work(item):
+            job, attempts = item
             spacer.wait()
             try:
-                return job, fetch(job['url']), None
+                return job, fetch(job['url']), None, attempts
             except Exception as exc:
-                return job, '', exc
+                return job, '', exc, attempts
 
         with ThreadPoolExecutor(max_workers=concurrency) as executor:
-            futures = [executor.submit(work, job) for job in candidates]
+            futures = [
+                executor.submit(work, item) for item in candidates
+            ]
             for future in as_completed(futures):
-                job, description, error = future.result()
+                job, description, error, attempts = future.result()
                 url = job.get('url', '')
                 description = clean_text(description)[:LOCAL_DESCRIPTION_LIMIT]
+                next_attempts = attempts + 1
                 if description:
                     job['desc'] = description
                     job['teaser'] = False
-                    cache[url] = {'status': 'ok', 'description': description}
+                    cache[url] = {
+                        'status': 'ok',
+                        'description': description,
+                        'attempts': next_attempts,
+                        'fetched_at': now.isoformat(timespec='seconds'),
+                    }
                     if on_result:
                         on_result(url, description, 'ok')
                 else:
                     job['desc'] = job.get('title') or ''
                     job['teaser'] = True
-                    cache[url] = {'status': 'failed', 'description': ''}
+                    cache[url] = {
+                        'status': 'failed',
+                        'description': '',
+                        'attempts': next_attempts,
+                        'fetched_at': now.isoformat(timespec='seconds'),
+                    }
                     if on_result:
                         on_result(url, '', 'failed')
-                    if error:
-                        print("    [JobsInKenya] Detail fetch failed for " + url + ": " + str(error))
+                    if next_attempts >= DETAIL_MAX_ATTEMPTS:
+                        print(
+                            "    [JobsInKenya] Detail fetch failed permanently after "
+                            + str(next_attempts) + " attempts: " + url
+                        )
+                    elif error:
+                        print(
+                            "    [JobsInKenya] Detail fetch failed for "
+                            + url + ": " + str(error)
+                        )
 
     return mark_title_only_teasers(jobs)
 
 
-def get_local_board_jobs(queries=None):
+def get_local_board_jobs(queries=None, discovery_delay=None,
+                         max_consecutive_failures=None):
     """Fetch local job-board listings plus optional user-defined web searches."""
     queries = [str(query).strip() for query in (queries or []) if str(query).strip()]
     print("  [Local] Searching local job boards...")
@@ -387,16 +494,58 @@ def get_local_board_jobs(queries=None):
             except Exception as e:
                 print("    [" + name + "] Error: " + str(e))
 
-    # Web search is optional and rate-limited. Run only the searches the user
-    # configured; an empty list means boards and watched pages are enough.
+    try:
+        delay = (DISCOVERY_QUERY_DELAY_SECONDS if discovery_delay is None
+                 else float(discovery_delay))
+    except (TypeError, ValueError):
+        delay = DISCOVERY_QUERY_DELAY_SECONDS
+    delay = max(0.0, delay)
+    try:
+        max_failures = int(
+            max_consecutive_failures
+            if max_consecutive_failures is not None
+            else DISCOVERY_MAX_CONSECUTIVE_FAILURES
+        )
+    except (TypeError, ValueError):
+        max_failures = DISCOVERY_MAX_CONSECUTIVE_FAILURES
+    max_failures = max(1, max_failures)
+
+    ran = 0
+    skipped = 0
     if queries:
-        with ThreadPoolExecutor(max_workers=min(3, len(queries))) as executor:
-            futures = [executor.submit(_scrape_ddg, query) for query in queries]
-            for future in as_completed(futures):
-                try:
-                    add(future.result())
-                except Exception:
-                    pass
+        expected = expected_discovery_seconds(len(queries), delay)
+        print(
+            "  [Local] Discovery: " + str(len(queries)) + " queries, "
+            + f"{delay:g}s between queries; expected wait "
+            + _format_duration(expected) + "."
+        )
+        consecutive_failures = 0
+        for index, query in enumerate(queries):
+            if index:
+                time.sleep(delay)
+            ran += 1
+            try:
+                found = _scrape_ddg(query)
+            except Exception as exc:
+                print('    [Discovery] Query failed: ' + str(exc))
+                found = []
+            if found:
+                add(found)
+                consecutive_failures = 0
+                continue
+            consecutive_failures += 1
+            if consecutive_failures >= max_failures:
+                skipped = len(queries) - ran
+                print(
+                    "    [Discovery] Stopped after "
+                    + str(consecutive_failures)
+                    + " consecutive challenged, blocked or empty responses."
+                )
+                break
+    print(
+        "  [Local] Discovery searches: " + str(ran) + " ran, "
+        + str(skipped) + " skipped."
+    )
 
     print("  [Local] Found " + str(len(local_listings)) + " local postings.")
     return mark_title_only_teasers(local_listings)

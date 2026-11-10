@@ -200,6 +200,27 @@ def planned_request_total():
     return sum(planned_request_counts().values())
 
 
+# Local DuckDuckGo discovery pacing. Queries run one at a time so the gap is
+# real, and a short run of blocked/empty responses stops the phase early.
+DISCOVERY_QUERY_DELAY_SECONDS = 2.5
+DISCOVERY_MAX_CONSECUTIVE_FAILURES = 2
+
+
+def expected_discovery_seconds(query_count, delay=None):
+    """Expected wall-clock wait for ``query_count`` searches at the configured gap."""
+    try:
+        count = max(0, int(query_count))
+    except (TypeError, ValueError):
+        return 0.0
+    if delay is None:
+        delay = DISCOVERY_QUERY_DELAY_SECONDS
+    try:
+        gap = max(0.0, float(delay))
+    except (TypeError, ValueError):
+        gap = DISCOVERY_QUERY_DELAY_SECONDS
+    return max(0, count - 1) * gap
+
+
 class RequestBudget:
     """Thread-safe per-run cap shared by every global source."""
 

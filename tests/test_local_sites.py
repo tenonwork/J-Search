@@ -366,9 +366,11 @@ class LocalPipelineTests(unittest.TestCase):
 
         with patch.object(run.db, 'get_discovery_queries', return_value=['accounting jobs']), \
                 patch.object(run.db, 'get_local_sites', return_value=[]), \
-                patch.object(run, 'get_local_board_jobs', return_value=[]) as board:
+                patch.object(run, 'get_local_board_jobs', return_value=[]) as board, \
+                patch.object(run, 'get_myjobmag_jobs', return_value=[]) as myjobmag:
             self.assertEqual(run._fetch_local_jobs(), [])
         board.assert_called_once_with(['accounting jobs'])
+        myjobmag.assert_called_once_with()
 
 
 if __name__ == '__main__':

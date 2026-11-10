@@ -120,10 +120,12 @@ def _enrich_local_descriptions(jobs):
     new_entries = []
 
     def collect(url, description, status):
+        entry = cache.get(url) or {}
         new_entries.append({
             'url': url,
             'description': description,
             'status': status,
+            'attempts': entry.get('attempts', 0),
         })
 
     jobs = enrich_jobsinkenya_descriptions(
@@ -147,21 +149,30 @@ def _fetch_local_jobs():
     except Exception as exc:
         print('[Local] Could not load discovery searches:', exc)
         queries = []
-    jobs = get_local_board_jobs(queries)
-    jobs = _enrich_local_descriptions(jobs)
+    try:
+        jobs = get_local_board_jobs(queries)
+    except Exception as exc:
+        print('[Local] Board fetch failed:', exc)
+        jobs = []
+    try:
+        jobs = _enrich_local_descriptions(jobs)
+    except Exception as exc:
+        print('[Local] Description enrichment failed:', exc)
     try:
         sites = db.get_local_sites()
     except Exception as exc:
         print('[Local sites] Could not load watched sources:', exc)
-        return mark_title_only_teasers(jobs)
-    jobs = jobs + get_career_site_jobs(sites)
-    # MyJobMag is an extra static board. Keep it behind the existing local
-    # result so direct callers of get_local_board_jobs() see an unchanged shape.
-    if jobs:
-        try:
-            jobs = jobs + get_myjobmag_jobs()
-        except Exception as exc:
-            print('[Local] MyJobMag failed:', exc)
+        sites = []
+    try:
+        jobs = jobs + get_career_site_jobs(sites)
+    except Exception as exc:
+        print('[Local sites] Fetch failed:', exc)
+    # MyJobMag is an independent static board: it runs even when the other
+    # Local sources return nothing or fail.
+    try:
+        jobs = jobs + get_myjobmag_jobs()
+    except Exception as exc:
+        print('[Local] MyJobMag failed:', exc)
     return mark_title_only_teasers(jobs)
 
 

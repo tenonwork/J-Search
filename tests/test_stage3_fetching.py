@@ -395,7 +395,7 @@ class LocalDescriptionAndSeedTests(unittest.TestCase):
             finally:
                 db.DB_PATH = old_path
 
-    def test_detail_cache_never_replaces_an_existing_url(self):
+    def test_detail_cache_upgrades_failed_url_and_preserves_success(self):
         with tempfile.TemporaryDirectory() as tmp:
             old_path = db.DB_PATH
             db.DB_PATH = Path(tmp) / 'cache.db'
@@ -405,9 +405,17 @@ class LocalDescriptionAndSeedTests(unittest.TestCase):
                 ])
                 self.assertEqual(db.save_local_detail_entries([
                     {'url': 'https://example.com/one', 'description': 'new', 'status': 'ok'},
+                ]), 1)
+                cache = db.get_local_detail_cache()
+                self.assertEqual(cache['https://example.com/one']['status'], 'ok')
+                self.assertEqual(cache['https://example.com/one']['description'], 'new')
+
+                self.assertEqual(db.save_local_detail_entries([
+                    {'url': 'https://example.com/one', 'description': '', 'status': 'failed'},
                 ]), 0)
                 cache = db.get_local_detail_cache()
-                self.assertEqual(cache['https://example.com/one']['status'], 'failed')
+                self.assertEqual(cache['https://example.com/one']['status'], 'ok')
+                self.assertEqual(cache['https://example.com/one']['description'], 'new')
             finally:
                 db.DB_PATH = old_path
 
