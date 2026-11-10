@@ -6,6 +6,7 @@ from urllib.parse import urlparse
 
 from .normalization import strip_remoteok_block, unescape_html
 from .paths import DASHBOARD_PATH
+from fetchers.fetch_ats_jobs import origin_label as ats_origin_label
 
 
 DASHBOARD_SHELL = """<!DOCTYPE html>
@@ -672,6 +673,8 @@ def build_dashboard(remote_jobs=None, local_leads=None, config=None, configs=Non
             "redFlags": bads,
             "source": source,
             "teaser": bool(job.get('teaser')),
+            "origin": job.get("origin") or "",
+            "originLabel": ats_origin_label(job.get("origin")),
             "profile_id": job_config.get("profile_id") or "custom",
             "profileName": job_config.get("profile_name") or "Custom (workspace)",
             "batch_id": job.get("batch_id"),

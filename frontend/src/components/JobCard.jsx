@@ -26,6 +26,11 @@ export default function JobCard({ job, focused, onReview, onApplied, onDismiss }
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
               <span className="source-chip">{job.source === 'local' ? 'Local' : 'Global'}</span>
+              {job.originLabel && (
+                <span className="inline-flex items-center rounded-md border border-white/[0.08] bg-white/[0.03] px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-[0.14em] text-slate-400">
+                  ATS · {job.originLabel}
+                </span>
+              )}
               {job.teaser && (
                 <span className="inline-flex items-center rounded-md border border-amber-400/25 bg-amber-500/[0.08] px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-[0.14em] text-amber-200">
                   Teaser

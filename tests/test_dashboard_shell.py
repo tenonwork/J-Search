@@ -15,6 +15,7 @@ class DashboardShellTests(unittest.TestCase):
             'location': 'Remote',
             'url': 'https://example.com/jobs/1',
             'desc': 'Build platform tooling with Python and React.',
+            'origin': 'ats:supabase',
         }
 
         with tempfile.TemporaryDirectory() as tmp:
@@ -47,6 +48,8 @@ class DashboardShellTests(unittest.TestCase):
         self.assertEqual(len(data['jobs']), 1)
         self.assertEqual(data['jobs'][0]['title'], 'Platform Engineer')
         self.assertEqual(data['jobs'][0]['source'], 'global')
+        self.assertEqual(data['jobs'][0]['origin'], 'ats:supabase')
+        self.assertEqual(data['jobs'][0]['originLabel'], 'Supabase')
         self.assertTrue(data['jobs'][0]['key'])
 
     def test_each_source_is_scored_with_its_own_config(self):

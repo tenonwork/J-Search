@@ -21,6 +21,7 @@ from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse, parse_qs
 
+from fetchers.fetch_ats_jobs import get_ats_jobs, origin_label as ats_origin_label
 from fetchers.fetch_live_jobs import get_live_remote_jobs
 from fetchers.fetch_local_merchants import (
     enrich_jobsinkenya_descriptions, get_local_board_jobs, get_myjobmag_jobs,
@@ -480,6 +481,8 @@ def _api_jobs():
                 "redFlags": bads,
                 "source": source,
                 "teaser": bool(job.get('teaser')),
+                "origin": job.get('origin') or '',
+                "originLabel": ats_origin_label(job.get('origin')),
                 "profile_id": profile_id,
                 "profileName": profile_name,
                 "batch_id": job.get('batch_id'),
@@ -779,9 +782,10 @@ def run_pipeline_global():
 
         remote_jobs, live_stats = get_live_remote_jobs(return_stats=True)
         rss_jobs, rss_stats = get_rss_remote_jobs(return_stats=True)
-        fetch_stats = {**live_stats, **rss_stats}
+        ats_jobs, ats_stats = get_ats_jobs(return_stats=True)
+        fetch_stats = {**live_stats, **rss_stats, **ats_stats}
 
-        all_remote_combined = remote_jobs + rss_jobs
+        all_remote_combined = remote_jobs + rss_jobs + ats_jobs
         all_remote = without_global_noise(_deduplicate_jobs(all_remote_combined))
         _global_jobs = all_remote
         try:
@@ -836,10 +840,11 @@ def run_pipeline_all():
 
         remote_jobs, live_stats = get_live_remote_jobs(return_stats=True)
         rss_jobs, rss_stats = get_rss_remote_jobs(return_stats=True)
-        fetch_stats = {**live_stats, **rss_stats}
+        ats_jobs, ats_stats = get_ats_jobs(return_stats=True)
+        fetch_stats = {**live_stats, **rss_stats, **ats_stats}
         local_leads = _fetch_local_jobs()
 
-        all_remote_combined = remote_jobs + rss_jobs
+        all_remote_combined = remote_jobs + rss_jobs + ats_jobs
         all_remote = without_global_noise(_deduplicate_jobs(all_remote_combined))
         all_local = _deduplicate_jobs(local_leads)
         _global_jobs = all_remote

@@ -414,7 +414,7 @@ def _ensure_keyword_workspace(c):
 
 
 def init_db():
-    new_job_columns = ('batch_id', 'fetched_under_profile')
+    new_job_columns = ('batch_id', 'fetched_under_profile', 'origin')
     new_decision_columns = ('profile_name',)
     new_detail_columns = ('attempts',)
     existing_job_columns = _table_columns(DB_PATH, 'jobs')
@@ -506,6 +506,8 @@ def init_db():
         c.execute('ALTER TABLE jobs ADD COLUMN batch_id TEXT')
     if 'fetched_under_profile' not in job_columns:
         c.execute('ALTER TABLE jobs ADD COLUMN fetched_under_profile TEXT')
+    if 'origin' not in job_columns:
+        c.execute('ALTER TABLE jobs ADD COLUMN origin TEXT')
     decision_columns = {row['name'] for row in c.execute('PRAGMA table_info(decisions)').fetchall()}
     if 'profile_name' not in decision_columns:
         c.execute("ALTER TABLE decisions ADD COLUMN profile_name TEXT NOT NULL DEFAULT ''")
@@ -1318,14 +1320,16 @@ def save_jobs(jobs, source, batch_id=None, profile_id=None):
         try:
             c.execute('''INSERT OR REPLACE INTO jobs(
                     title, company, location, url, description, source, score,
-                    matches, redflags, teaser, batch_id, fetched_under_profile)
-                VALUES(?,?,?,?,?,?,?,?,?,?,?,?)''',
+                    matches, redflags, teaser, batch_id, fetched_under_profile,
+                    origin)
+                VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)''',
                 (job.get('title'), job.get('company'), job.get('location'), job.get('url'),
                  job.get('desc'), source, job.get('score', 0),
                  json.dumps(job.get('matches', [])), json.dumps(job.get('redFlags', [])),
                  _teaser_flag(job),
                  job.get('batch_id') or batch_id,
-                 job.get('fetched_under_profile') or profile_id))
+                 job.get('fetched_under_profile') or profile_id,
+                 job.get('origin') or ''))
         except Exception:
             pass
     conn.commit()
@@ -1370,6 +1374,7 @@ def get_jobs(source=None):
                 r['fetched_under_profile']
                 if 'fetched_under_profile' in r.keys() else None
             ),
+            'origin': r['origin'] if 'origin' in r.keys() else '',
             'fetched_at': r['fetched_at'] if 'fetched_at' in r.keys() else None,
         })
     return result

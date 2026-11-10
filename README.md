@@ -46,6 +46,7 @@ The pipeline is split into five decoupled layers:
 | Global | Himalayas | Public JSON API | Every configured query; the original software/ML searches stay two pages deep, broadened searches use one. Apply links use the API's supplied `applicationLink`; expired roles are dropped. Credit "Himalayas" |
 | Global | Remote OK | Public JSON API | Verified `dev`, `ai`, `full-stack`, `typescript`, `react`, `support`, `devops`, `instructor` and `education` tags, full descriptions. US, UK, and LATAM-only roles are dropped. Mention "Remote OK" and link back when sharing |
 | Global | We Work Remotely | RSS feeds | Four verified category feeds: full-stack, back-end, front-end and DevOps/sysadmin. Cross-feed duplicates are removed and the entry cap is 200. No region filter. Short summaries are teasers and scored from the title. Credit "We Work Remotely" |
+| Global | Company ATS boards | Public JSON APIs (Ashby, Greenhouse, Lever) | 14 seeded company boards, including Supabase, PostHog, n8n, Linear, Vercel, Sentry, GitLab, Zapier, Oyster, Andela, Toptal, Mintlify, Temporal and ClickHouse/Langfuse. Jobs keep `source='global'` and carry an `ats:<company>` origin label. ATS requests use a separate 1/second budget and a 20-board cap; no application page is opened |
 | Local | BrighterMonday | HTML scraping | Front-page listing links; title-only teasers. Its terms prohibit detail-page scraping without written consent |
 | Local | JobsInKenya | HTML scraping | Front-page `/job/` links, then missing detail pages are fetched once and cached by URL (max 60 per run, override with `JSEARCH_DETAIL_FETCH_LIMIT`; 2 workers, 1s gap, 10s timeout) |
 | Local | MyJobMag | HTML scraping | Static public `/jobs` listing; its terms do not prohibit use. No login or JavaScript rendering needed |
@@ -74,7 +75,7 @@ The local board scrapers collect what the board front pages expose. They do **no
 
 Coverage is decided by the fetchers, not by the scoring controls:
 
-* **Global breadth** comes from each source's own query, tag and region rules. The editable union lives in `fetchers/fetch_config.py`: Himalayas uses 17 queries, Remote OK nine verified tags and Jobicy its base feed plus 14 documented tag filters. Every original query is retained. Source outages and rate limits also change coverage.
+* **Global breadth** comes from each source's own query, tag and region rules. The editable union lives in `fetchers/fetch_config.py`: Himalayas uses 17 queries, Remote OK nine verified tags and Jobicy its base feed plus 14 documented tag filters. Every original query is retained. A separate seed of company ATS boards lives in `fetchers/fetch_ats_jobs.py`: one public API request per board, paced at one per second, with a 20-board cap. Source outages and rate limits also change coverage.
 * **Local breadth** comes from the front page of each configured board, the optional discovery searches, JobsInKenya detail enrichment, MyJobMag's static listing, and the enabled watched career pages (first page of role links, up to 25 detail pages per site). On startup, 20 bundled Local discovery searches are added to the settings table idempotently; existing searches keep their order and wording, and the career-page watchlist is never touched.
 * **Not coverage controls:** keywords, weights, strictness and the tier-profile selector. They change scores, highlights, hide rules and what the dashboard displays, but they never change what is fetched. A profile switch is a read-time re-score; it does not trigger a scrape and does not rewrite the keyword table.
 * **Batch scope:** a Local run adds or refreshes the roles it returns. Rows from earlier Local runs that are still in SQLite remain visible with their original `batch_id`; a row returned again is re-stamped with the latest run.
@@ -276,14 +277,14 @@ If the endpoint is unreachable, the import fails with a provider-aware message. 
 | :-- | :-- |
 | `keywords` | `id`, `scope` (`global`/`local`), `value`, `weight_group` (one of the five groups, or empty), `type` (`focus`/`exclude`/`score`), `enabled` (1 = active, 0 = paused) — unique on `(scope, value)` |
 | `settings` | `key` (primary key), `value` (JSON), `updated_at` — shared scoring weights, `keyword_workspace_version`, `active_profile`, `latest_batch`, candidate profile and watched local sources |
-| `jobs` | `id`, `title`, `company`, `location`, `url` (unique), `description`, `source`, `score`, `matches`, `redflags`, `teaser`, `fetched_at`, `batch_id`, `fetched_under_profile` |
+| `jobs` | `id`, `title`, `company`, `location`, `url` (unique), `description`, `source`, `score`, `matches`, `redflags`, `teaser`, `fetched_at`, `batch_id`, `fetched_under_profile`, `origin` |
 | `batch_stats` | `batch_id`, `source` (primary key together), `fetched`, `kept`, `strict`, `redflag`, `below10`, `error`, `created_at` — per-source run table; re-running a batch id replaces its rows |
 | `local_detail_cache` | `url` (primary key), `description`, `status` (`ok`/`failed`), `fetched_at` - attempted JobsInKenya detail URLs are never refetched |
 | `decisions` | `job_key` (primary key), `status` (`applied`/`dismissed`), `reason`, `note`, `title`, `company`, `location`, `url`, `source`, `score`, `profile_name`, `applied_at`, `created_at`, `updated_at` |
 
 Default keywords are seeded the first time the database is created, once into each scope. Older databases are migrated automatically to the workspace schema: highlight and hide rows are copied into both scopes, scoring-list membership is collapsed to one weight per keyword, and the profile is reduced to the five weights. Paused states are preserved. The `keyword_workspace_version` setting is `2` after that migration.
 
-`batch_id` and `fetched_under_profile` are additive job-migration columns; `decisions.profile_name` is an additive decision-snapshot column. When an existing table is missing any of these columns, `init_db` first writes a consistent SQLite backup beside the database (`jsearch.db.bak-<UTC timestamp>`) and prints its path, then adds the columns. Existing rows keep null/empty metadata; exports omit those fields. `INSERT OR REPLACE` keeps one row per URL and re-stamps a job returned by the latest run, while older Local rows keep their original batch id. Active profile ids and latest batch ids live in `settings`; there is one active profile per scope.
+`batch_id` and `fetched_under_profile` are additive job-migration columns; `origin` records the board or company ATS that supplied a Global row. `decisions.profile_name` is an additive decision-snapshot column. When an existing table is missing any of these columns, `init_db` first writes a consistent SQLite backup beside the database (`jsearch.db.bak-<UTC timestamp>`) and prints its path, then adds the columns. Existing rows keep null/empty metadata; exports omit those fields. `INSERT OR REPLACE` keeps one row per URL and re-stamps a job returned by the latest run, while older Local rows keep their original batch id. Active profile ids and latest batch ids live in `settings`; there is one active profile per scope.
 
 Decision snapshots (title, company, score, profile name, etc.) are stored alongside the key, so the tracker pages do not depend on the `jobs` row still existing.
 
@@ -296,7 +297,7 @@ Decision snapshots (title, company, score, profile name, etc.) are stored alongs
 * `output/dashboard.html` is regenerated from the database on startup and whenever the dashboard is rebuilt. It is safe to delete.
 * Android signing material (`*.keystore`, `keystore.properties`) and `android/app/build/` are gitignored. Never commit or force-add them.
 
-**Third-party listings:** Global roles come from public Jobicy, Himalayas, Remote OK, Working Nomads and We Work Remotely endpoints. J-Search stores and displays them only on your machine, keeps the source name and home-page link visible in the dashboard footer, and links every card to the original posting. It does not republish or redistribute listings, and it never fetches an application page. Source terms, robots rules, attribution requirements and removal reasons are recorded in [`docs/SOURCES.md`](docs/SOURCES.md).
+**Third-party listings:** Global roles come from public Jobicy, Himalayas, Remote OK, Working Nomads and We Work Remotely endpoints plus seeded company ATS boards (Ashby, Greenhouse and Lever). J-Search stores and displays them only on your machine, keeps the source name and home-page link visible in the dashboard footer, and links every card to the original posting. It does not republish or redistribute listings, and it never fetches an application page. Source terms, robots rules, attribution requirements and removal reasons are recorded in [`docs/SOURCES.md`](docs/SOURCES.md).
 
 The `data/` and `output/` directories are created automatically on first run, so a fresh clone works without them. Keep any database backups outside the repository.
 
@@ -359,6 +360,7 @@ Node.js 18 or newer is required. The build writes fixed-name assets (`app.js`, `
 ├── fetchers/
 │   ├── fetch_live_jobs.py           # Global API sources
 │   ├── fetch_rss_jobs.py            # Global RSS feeds
+│   ├── fetch_ats_jobs.py            # Seeded company ATS boards (Ashby/Greenhouse/Lever)
 │   ├── fetch_report.py              # Per-source fetch counters for the run table
 │   ├── fetch_local_merchants.py     # Local Kenyan board scrapers
 │   ├── fetch_career_sites.py        # Watched career pages and short-link resolution
@@ -369,6 +371,7 @@ Node.js 18 or newer is required. The build writes fixed-name assets (`app.js`, `
 │   ├── test_scoring_groups.py        # Scopes, boundaries, v2 exact scoring and regression checks
 │   ├── test_profile_metadata.py      # Migration backup, batch/profile metadata and read-time re-score
 │   ├── test_observability.py         # Run-table counts, WWR dates/dedupe and failure isolation
+│   ├── test_ats_jobs.py              # ATS board mapping, title filters, pacing and origin persistence
 │   ├── test_cv_import.py            # PDF/DOCX/TXT extraction and limit tests
 │   ├── test_env.py                  # .env parsing and precedence tests
 │   ├── test_llm_client.py           # Config redaction and model error tests

@@ -41,6 +41,28 @@ and what attribution each retained source requires.
 | Remote OK | Public JSON API `/api` | Mention "Remote OK" and link back to Remote OK when sharing | Verified tags only; the first JSON item is a legal banner, not a job |
 | We Work Remotely | Public RSS category feeds | Credit "We Work Remotely" and link to the original posting | Four verified feeds: full-stack, back-end, front-end and DevOps/sysadmin; short summaries are teasers |
 
+## Company ATS boards
+
+J-Search also reads a fixed seed of company-run applicant tracking system
+boards through their public JSON listing APIs:
+
+| ATS | Seeded companies |
+| :-- | :-- |
+| Ashby | Supabase, PostHog, n8n, Linear, Sentry, Zapier, Oyster, Andela, Mintlify, Temporal, ClickHouse (Langfuse titles only) |
+| Greenhouse | Vercel, GitLab |
+| Lever | Toptal |
+
+Each board is one request per run, paced at one request per second, under a
+separate 20-board cap. The seed is in `fetchers/fetch_ats_jobs.py`. ATS roles
+keep `source='global'` because they use the Global scoring profile; the
+`origin` column records `ats:<company>` and the dashboard shows an ATS chip.
+
+These APIs are read-only listing endpoints. J-Search never requests the
+`applyUrl`, never opens an application form, and never submits an application.
+Every card links to the ATS-hosted posting. Deferred boards (Cal.com, Deel,
+Automattic, Hasura, Remote, Neon) are deliberately absent from the seed.
+
+
 The dashboard footer implements the visible credit. `SOURCE_ATTRIBUTION` in
 `fetchers/fetch_config.py` is the machine-readable copy used by tests.
 
