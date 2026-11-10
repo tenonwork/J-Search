@@ -42,16 +42,26 @@ The pipeline is split into five decoupled layers:
 | Scope | Source | Method | Notes |
 | :-- | :-- | :-- | :-- |
 | Global | Working Nomads | Public JSON API | Most reliable source in practice |
-| Global | Remotive | Public JSON API | Software Development, plus AI when that category exists. US, UK, and LATAM-only roles are dropped |
-| Global | Jobicy | Public JSON API | Occasionally times out |
-| Global | Himalayas | Public JSON API | Worldwide software and machine-learning search, full descriptions. Apply links stay on Himalayas |
-| Global | Remote OK | Public JSON API | `dev` and `ai` tags, full descriptions. US, UK, and LATAM-only roles are dropped |
+| Global | Remotive | Public JSON API | Software Development, Artificial Intelligence, Customer Service, DevOps, Information Technology and Education categories. US, UK, and LATAM-only roles are dropped |
+| Global | Jobicy | Public JSON API | Base feed plus documented `tag=` filters for the profile union |
+| Global | Himalayas | Public JSON API | Every configured query; the original software/ML searches stay two pages deep, broadened searches use one. Apply links stay on Himalayas |
+| Global | Remote OK | Public JSON API | Verified `dev`, `ai`, `full-stack`, `typescript`, `react`, `support`, `devops`, `instructor` and `education` tags, full descriptions. US, UK, and LATAM-only roles are dropped |
 | Global | We Work Remotely | RSS feed | Programming category only. No region filter. Short summaries are teasers and scored from the title |
 | Global | Jobspresso, EU Remote | RSS feeds | Fragile bonus sources. Short summaries are teasers. EU Remote blog posts are dropped |
-| Local | BrighterMonday | HTML scraping | Front-page listing links; no category filter |
-| Local | JobsInKenya | HTML scraping | Front-page `/job/` links; no tech-title filter |
+| Local | BrighterMonday | HTML scraping | Front-page listing links; title-only teasers. Its terms prohibit detail-page scraping without written consent |
+| Local | JobsInKenya | HTML scraping | Front-page `/job/` links, then missing detail pages are fetched once and cached by URL (max 60 per run, override with `JSEARCH_DETAIL_FETCH_LIMIT`; 2 workers, 1s gap, 10s timeout) |
+| Local | MyJobMag | HTML scraping | Static public `/jobs` listing; its terms do not prohibit use. No login or JavaScript rendering needed |
 | Local | DuckDuckGo HTML | Search scraping | Optional user-defined discovery searches; frequently returns bot-challenge pages |
 | Local | Company career pages | HTML scraping | User-managed watchlist; short links resolved first; role-word link heuristics, capped at 25 detail pages |
+
+Global queries, categories and tags live in `fetchers/fetch_config.py` as
+`(source, parameter, value)` rows. The current plan is 50 HTTP requests per
+Global run against a hard cap of 60, with a 0.5s per-source gap, one retry and
+exponential backoff for 429/5xx responses. Unsupported combinations (for
+example Remote OK `supabase` or `sysadmin` tags and Working Nomads queries) are
+recorded in the same module with a reason instead of being guessed. Arbeitnow
+stays off. Fuzu is not fetched because its terms prohibit scraping or
+harvesting platform data without authorisation.
 
 The local board scrapers collect what the board front pages expose. They do **not** pre-filter by category or tech title, so non-tech board listings can appear; your hide keywords, weights, strictness and dealbreakers are what narrow the Local view. The optional DuckDuckGo searches come from the discovery-query list, and career-page scans use role-word heuristics rather than a tech-title allow-list.
 
@@ -59,8 +69,8 @@ The local board scrapers collect what the board front pages expose. They do **no
 
 Coverage is decided by the fetchers, not by the scoring controls:
 
-* **Global breadth** comes from each source's own query, category, tag and region rules (for example Remotive's Software Development/AI categories, Himalayas' software/ML searches, Remote OK's `dev`/`ai` tags, and We Work Remotely's Programming feed). Source outages and rate limits also change coverage.
-* **Local breadth** comes from the front page of each configured board, the optional discovery searches, and the enabled watched career pages (first page of role links, up to 25 detail pages per site).
+* **Global breadth** comes from each source's own query, category, tag and region rules. The editable union lives in `fetchers/fetch_config.py`: Himalayas uses 17 queries, Remotive six documented category slugs, Remote OK nine verified tags and Jobicy its base feed plus 14 documented tag filters. Every original query is retained. Source outages and rate limits also change coverage.
+* **Local breadth** comes from the front page of each configured board, the optional discovery searches, JobsInKenya detail enrichment, MyJobMag's static listing, and the enabled watched career pages (first page of role links, up to 25 detail pages per site). On startup, 20 bundled Local discovery searches are added to the settings table idempotently; existing searches keep their order and wording, and the career-page watchlist is never touched.
 * **Not coverage controls:** keywords, weights, strictness and the tier-profile selector. They change scores, highlights, hide rules and what the dashboard displays, but they never change what is fetched. A profile switch is a read-time re-score; it does not trigger a scrape and does not rewrite the keyword table.
 * **Batch scope:** a Local run adds or refreshes the roles it returns. Rows from earlier Local runs that are still in SQLite remain visible with their original `batch_id`; a row returned again is re-stamped with the latest run.
 
@@ -260,7 +270,8 @@ If the endpoint is unreachable, the import fails with a provider-aware message. 
 | :-- | :-- |
 | `keywords` | `id`, `scope` (`global`/`local`), `value`, `weight_group` (one of the five groups, or empty), `type` (`focus`/`exclude`/`score`), `enabled` (1 = active, 0 = paused) — unique on `(scope, value)` |
 | `settings` | `key` (primary key), `value` (JSON), `updated_at` — shared scoring weights, `keyword_workspace_version`, `active_profile`, `latest_batch`, candidate profile and watched local sources |
-| `jobs` | `id`, `title`, `company`, `location`, `url` (unique), `description`, `source`, `score`, `matches`, `redflags`, `fetched_at`, `batch_id`, `fetched_under_profile` |
+| `jobs` | `id`, `title`, `company`, `location`, `url` (unique), `description`, `source`, `score`, `matches`, `redflags`, `teaser`, `fetched_at`, `batch_id`, `fetched_under_profile` |
+| `local_detail_cache` | `url` (primary key), `description`, `status` (`ok`/`failed`), `fetched_at` - attempted JobsInKenya detail URLs are never refetched |
 | `decisions` | `job_key` (primary key), `status` (`applied`/`dismissed`), `reason`, `note`, `title`, `company`, `location`, `url`, `source`, `score`, `profile_name`, `applied_at`, `created_at`, `updated_at` |
 
 Default keywords are seeded the first time the database is created, once into each scope. Older databases are migrated automatically to the workspace schema: highlight and hide rows are copied into both scopes, scoring-list membership is collapsed to one weight per keyword, and the profile is reduced to the five weights. Paused states are preserved. The `keyword_workspace_version` setting is `2` after that migration.
@@ -382,7 +393,8 @@ python -m unittest discover -s tests -v
 * Job identity is the normalised URL (host + path). A reposted job with a new slug/URL will reappear, the same role listed on two sources with different URLs is treated as two jobs, and boards that put the job ID only in query parameters can collide. `jobs.url` is currently `UNIQUE` without `source`; decisions are keyed by the source-less normalised key, so cross-source URL collisions remain a known limitation. Adding `UNIQUE(source, url)` is deliberately deferred because it would require rebuilding the jobs table.
 * The v1 tier loader maps display names onto the five workspace weight slots. It cannot represent a group such as `Teaching & training`; use the v2 file for named, scoped groups. The Focused regression check in both tier files is **STALE**: it asks for 35, while the profile reaches 19 (v1) or 27 (v2). It is kept visible rather than silently lowered.
 * Custom scoring keeps up to 300 terms per group and 60 characters per keyword, matching v2 groups. The live database has 72 Global and 77 Local enabled dealbreakers, and all of them are scored, including `senior`, `staff` and `phd`. The legacy 60-core/40-other caps remain only on CV/LLM proposal and apply intake, where a human reviews the proposed lists before they replace the workspace.
-* The local board scrapers read only the front pages they are configured for, and career-page scans read the first page of role links (up to 25 detail pages per site). Coverage is a fetcher concern; keywords and profiles do not widen it.
+* The local board scrapers read only the front pages they are configured for, and career-page scans read the first page of role links (up to 25 detail pages per site). Coverage is a fetcher concern; keywords and profiles do not widen it. JobsInKenya detail pages are fetched only for title-only rows, at most 60 per run, and every attempted URL is cached so a failure is never retried automatically. BrighterMonday stays title-only because its terms prohibit scraping detail pages without written consent.
+* Local minimum score remains the existing per-scope key: 0 in Balanced, 3 in Strict and -10 in Lenient. Because that key already exists, no separate Local default of 5 was added; Global thresholds are unchanged.
 * Decisions live in `data/jsearch.db`; deleting the database deletes the application history.
 * Saving the keyword workspace or applying a CV import rescores jobs and rebuilds the dashboard. Scrapers still ignore keywords; only the view and the score change.
 * CV import accepts text-based PDFs, DOCX, TXT and Markdown. Scanned/image-only PDFs and legacy `.doc` files are not supported; scanned CVs would need OCR. Two-column PDF layouts can scramble reading order, so review the extracted text before analysing. The candidate's name is not masked — only email, phone, URLs and handles are — so use a zero-retention, no-training provider (Cloudflare Workers AI) or a local model when the CV contains sensitive details.

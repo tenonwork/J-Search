@@ -22,7 +22,10 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse, parse_qs
 
 from fetchers.fetch_live_jobs import get_live_remote_jobs
-from fetchers.fetch_local_merchants import get_local_board_jobs
+from fetchers.fetch_local_merchants import (
+    enrich_jobsinkenya_descriptions, get_local_board_jobs, get_myjobmag_jobs,
+)
+from fetchers.local_common import mark_title_only_teasers
 from fetchers.fetch_career_sites import (
     extract_urls, get_career_site_jobs, scan_career_site,
 )
@@ -100,6 +103,43 @@ def _get_scan(token):
         return entry['result']
 
 
+def _enrich_local_descriptions(jobs):
+    """Fill missing JobsInKenya descriptions, using the persistent URL cache."""
+    if not jobs or not any(job.get('company') == 'JobsInKenya' for job in jobs):
+        return mark_title_only_teasers(jobs)
+    try:
+        cache = db.get_local_detail_cache()
+        stored = {
+            job.get('url'): job.get('desc') or ''
+            for job in db.get_jobs('local')
+        }
+    except Exception as exc:
+        print('[Local] Could not load detail cache:', exc)
+        return mark_title_only_teasers(jobs)
+
+    new_entries = []
+
+    def collect(url, description, status):
+        new_entries.append({
+            'url': url,
+            'description': description,
+            'status': status,
+        })
+
+    jobs = enrich_jobsinkenya_descriptions(
+        jobs,
+        cache=cache,
+        stored=stored,
+        on_result=collect,
+    )
+    if new_entries:
+        try:
+            db.save_local_detail_entries(new_entries)
+        except Exception as exc:
+            print('[Local] Could not save detail cache:', exc)
+    return mark_title_only_teasers(jobs)
+
+
 def _fetch_local_jobs():
     """Fetch board sources plus every enabled watched career page."""
     try:
@@ -108,12 +148,21 @@ def _fetch_local_jobs():
         print('[Local] Could not load discovery searches:', exc)
         queries = []
     jobs = get_local_board_jobs(queries)
+    jobs = _enrich_local_descriptions(jobs)
     try:
         sites = db.get_local_sites()
     except Exception as exc:
         print('[Local sites] Could not load watched sources:', exc)
-        return jobs
-    return jobs + get_career_site_jobs(sites)
+        return mark_title_only_teasers(jobs)
+    jobs = jobs + get_career_site_jobs(sites)
+    # MyJobMag is an extra static board. Keep it behind the existing local
+    # result so direct callers of get_local_board_jobs() see an unchanged shape.
+    if jobs:
+        try:
+            jobs = jobs + get_myjobmag_jobs()
+        except Exception as exc:
+            print('[Local] MyJobMag failed:', exc)
+    return mark_title_only_teasers(jobs)
 
 
 def _load_scoring_profile():
@@ -309,6 +358,21 @@ def _deduplicate_jobs(jobs):
         seen.add(key)
         unique.append(job)
     return unique
+
+
+def _seed_discovery_queries():
+    """Add the bundled local searches once, without touching existing ones."""
+    try:
+        result = db.seed_discovery_queries()
+    except Exception as exc:
+        print('[Local] Could not seed discovery searches:', exc)
+        return None
+    print(
+        '[Local] Discovery searches: '
+        + str(len(result['existing'])) + ' existing, '
+        + str(len(result['added'])) + ' added.'
+    )
+    return result
 
 
 def _load_jobs_from_db():
@@ -1480,6 +1544,7 @@ class DashboardHandler(BaseHTTPRequestHandler):
 
 if __name__ == '__main__':
     _prompt_for_missing_api_key()
+    _seed_discovery_queries()
     _load_jobs_from_db()
     _build_dashboard()
 

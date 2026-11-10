@@ -29,8 +29,36 @@ LOCAL_SITES_SETTING = "local_sites"
 MAX_LOCAL_SITES = 50
 
 DISCOVERY_QUERIES_SETTING = "discovery_queries"
-MAX_DISCOVERY_QUERIES = 10
+MAX_DISCOVERY_QUERIES = 50
 MAX_DISCOVERY_QUERY_LENGTH = 120
+
+# Seeded once, additively, by seed_discovery_queries(). Existing user queries
+# always come first and are never overwritten or removed.
+DEFAULT_DISCOVERY_QUERIES = (
+    # Core
+    "software developer jobs Nairobi",
+    "full stack developer jobs Nairobi",
+    "react native developer jobs Kenya",
+    "mobile app developer jobs Nairobi",
+    "typescript developer jobs Nairobi",
+    "systems developer jobs Kenya",
+    "web developer contract Nairobi",
+    "pos systems developer Kenya",
+    "ai engineer jobs Nairobi",
+    "integration engineer jobs Kenya",
+    # Adjacent
+    "it support officer jobs Nairobi",
+    "ict officer jobs Nairobi",
+    "systems administrator jobs Nairobi",
+    "technical support engineer jobs Kenya",
+    "implementation specialist jobs Nairobi",
+    # Wide
+    "ict trainer jobs Nairobi",
+    "coding instructor jobs Kenya",
+    "it instructor tvet jobs Kenya",
+    "python trainer Nairobi",
+    "part time ict lecturer Nairobi",
+)
 
 ACTIVE_PROFILE_SETTING = "active_profile"
 LATEST_BATCH_SETTING = "latest_batch"
@@ -435,6 +463,12 @@ def init_db():
         applied_at TEXT,
         created_at TEXT NOT NULL DEFAULT '',
         updated_at TEXT NOT NULL DEFAULT ''
+    )''')
+    c.execute('''CREATE TABLE IF NOT EXISTS local_detail_cache(
+        url TEXT PRIMARY KEY,
+        description TEXT NOT NULL DEFAULT '',
+        status TEXT NOT NULL DEFAULT '',
+        fetched_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
     )''')
     c.execute('CREATE INDEX IF NOT EXISTS idx_decisions_status ON decisions(status)')
     job_columns = {row['name'] for row in c.execute('PRAGMA table_info(jobs)').fetchall()}
@@ -919,6 +953,92 @@ def save_discovery_queries(queries):
     )
 
 
+def seed_discovery_queries(defaults=None):
+    """Add the bundled discovery searches without touching existing ones.
+
+    This is additive and idempotent: existing queries keep their order and
+    wording, duplicates are ignored case-insensitively, and a full table is
+    left alone. It never writes the career-page watchlist.
+    """
+    existing = get_discovery_queries()
+    before = list(existing)
+    seen = {query.casefold() for query in existing}
+    added = []
+    skipped = []
+    for query in normalize_discovery_queries(
+        list(defaults) if defaults is not None else list(DEFAULT_DISCOVERY_QUERIES)
+    ):
+        if query.casefold() in seen:
+            continue
+        if len(existing) >= MAX_DISCOVERY_QUERIES:
+            skipped.append(query)
+            continue
+        existing.append(query)
+        seen.add(query.casefold())
+        added.append(query)
+    if added:
+        save_discovery_queries(existing)
+    return {
+        'existing': before,
+        'added': added,
+        'skipped': skipped,
+        'queries': get_discovery_queries(),
+    }
+
+
+def get_local_detail_cache():
+    """URLs whose JobsInKenya detail page was already attempted."""
+    init_db()
+    conn = get_conn()
+    c = conn.cursor()
+    c.execute('SELECT url, description, status FROM local_detail_cache')
+    rows = c.fetchall()
+    conn.close()
+    return {
+        row['url']: {
+            'description': row['description'] or '',
+            'status': row['status'] or '',
+        }
+        for row in rows
+    }
+
+
+def save_local_detail_entries(entries):
+    """Cache detail results by URL. Existing rows are never replaced."""
+    cleaned = []
+    for entry in entries or []:
+        if isinstance(entry, dict):
+            url = str(entry.get('url') or '').strip()
+            description = str(entry.get('description') or '')
+            status = str(entry.get('status') or '')
+        else:
+            try:
+                url, description, status = entry
+            except (TypeError, ValueError):
+                continue
+            url = str(url or '').strip()
+            description = str(description or '')
+            status = str(status or '')
+        if url:
+            cleaned.append((url, description, status))
+    if not cleaned:
+        return 0
+    init_db()
+    conn = get_conn()
+    c = conn.cursor()
+    inserted = 0
+    for url, description, status in cleaned:
+        c.execute(
+            '''INSERT OR IGNORE INTO local_detail_cache(url, description, status)
+               VALUES(?,?,?)''',
+            (url, description, status),
+        )
+        inserted += c.rowcount
+    conn.commit()
+    conn.close()
+    return inserted
+
+
 def get_decision_reason_counts():
     """Dismissal reasons, most common first."""
     init_db()
@@ -1061,6 +1181,20 @@ def delete_jobs_not_in(source, urls):
     return removed
 
 
+def _title_only(title, description):
+    """True when a description adds nothing beyond the title."""
+    title = ' '.join(str(title or '').split()).casefold()
+    description = ' '.join(str(description or '').split()).casefold()
+    return not description or description == title
+
+
+def _teaser_flag(job):
+    """A row is a teaser when its description adds nothing beyond the title."""
+    if job.get('teaser'):
+        return 1
+    return 1 if _title_only(job.get('title'), job.get('desc')) else 0
+
+
 def save_jobs(jobs, source, batch_id=None, profile_id=None):
     """Store fetched roles.
 
@@ -1081,7 +1215,7 @@ def save_jobs(jobs, source, batch_id=None, profile_id=None):
                 (job.get('title'), job.get('company'), job.get('location'), job.get('url'),
                  job.get('desc'), source, job.get('score', 0),
                  json.dumps(job.get('matches', [])), json.dumps(job.get('redFlags', [])),
-                 1 if job.get('teaser') else 0,
+                 _teaser_flag(job),
                  job.get('batch_id') or batch_id,
                  job.get('fetched_under_profile') or profile_id))
         except Exception:
@@ -1102,6 +1236,9 @@ def get_jobs(source=None):
     conn.close()
     result = []
     for r in rows:
+        teaser = bool(r['teaser']) if 'teaser' in r.keys() else False
+        if _title_only(r['title'], r['description']):
+            teaser = True
         result.append({
             'id': r['id'],
             'title': r['title'],
@@ -1113,7 +1250,7 @@ def get_jobs(source=None):
             'score': r['score'],
             'matches': json.loads(r['matches'] or '[]'),
             'redFlags': json.loads(r['redflags'] or '[]'),
-            'teaser': bool(r['teaser']) if 'teaser' in r.keys() else False,
+            'teaser': teaser,
             'batch_id': r['batch_id'] if 'batch_id' in r.keys() else None,
             'fetched_under_profile': (
                 r['fetched_under_profile']

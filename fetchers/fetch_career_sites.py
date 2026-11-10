@@ -14,7 +14,7 @@ from urllib.parse import parse_qsl, urlencode, urljoin, urlparse, urlunparse
 import requests
 from bs4 import BeautifulSoup
 
-from .local_common import HEADERS, LOCAL_LOCATION, clean_text
+from .local_common import HEADERS, LOCAL_DESCRIPTION_LIMIT, LOCAL_LOCATION, clean_text
 
 
 REQUEST_TIMEOUT = 20
@@ -304,7 +304,7 @@ def _looks_like_job_title(title):
 
 
 def _main_text(soup):
-    """Readable page text with chrome removed, capped at 2,500 characters."""
+    """Readable page text with chrome removed, capped at 6,000 characters."""
     for tag in soup.find_all(['script', 'style', 'noscript', 'svg', 'form', 'header', 'footer', 'nav']):
         tag.decompose()
     container = None
@@ -314,7 +314,7 @@ def _main_text(soup):
             break
     container = container or soup.body or soup
     text = clean_text(container.get_text(' ', strip=True))
-    return text[:2500]
+    return text[:LOCAL_DESCRIPTION_LIMIT]
 
 
 def _host_key(host):
@@ -421,7 +421,7 @@ def _job_from_page(url, soup, fallback_label=''):
         'company': company or host,
         'location': LOCAL_LOCATION,
         'url': url,
-        'desc': clean_text(description)[:3000],
+        'desc': clean_text(description)[:LOCAL_DESCRIPTION_LIMIT],
     }
 
 

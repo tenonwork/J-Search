@@ -1,11 +1,20 @@
 import re
-import requests
+
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
-HEADERS = {
-    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
-    "Accept": "application/json, text/plain, */*",
-}
+from .fetch_config import (
+    DEFAULT_HIMALAYAS_PAGES,
+    HIMALAYAS_PAGES,
+    PoliteRequester,
+    SKIPPED_FETCH_PARAMETERS,
+    SOURCE_URLS,
+    decode_json_bytes,
+    planned_request_counts,
+    planned_request_total,
+    rows_for,
+)
+
+_SOFTWARE_ONLY_QUERIES = frozenset({"software engineer", "machine learning"})
 
 
 def _strip_html(text):
@@ -14,6 +23,43 @@ def _strip_html(text):
     text = re.sub(r'<[^>]+>', ' ', text)
     text = re.sub(r'&[a-z]+;', ' ', text)
     return re.sub(r'\s+', ' ', text).strip()
+
+
+def repair_mojibake(text):
+    """Undo UTF-8 text that a board escaped byte-by-byte as Latin-1 code points.
+
+    Remote OK's JSON contains literal escapes such as ``\\u00e2\\u0084\\u00a2``
+    for a trademark sign. Decoding JSON as UTF-8 is not enough, because the
+    server has already turned the UTF-8 bytes into individual code points. The
+    Latin-1 round-trip below restores the original characters.
+    """
+    if not text:
+        return text
+    text = str(text)
+    if not re.search(r'[\u00c2-\u00f4]', text):
+        return text
+    for encoding in ('latin-1', 'cp1252'):
+        try:
+            return text.encode(encoding).decode('utf-8')
+        except (UnicodeEncodeError, UnicodeDecodeError):
+            continue
+    return text
+
+
+def _deep_repair(value):
+    """Repair every string in a decoded JSON value."""
+    if isinstance(value, str):
+        return repair_mojibake(value)
+    if isinstance(value, list):
+        return [_deep_repair(item) for item in value]
+    if isinstance(value, dict):
+        return {key: _deep_repair(item) for key, item in value.items()}
+    return value
+
+
+def _decode_json(response):
+    """Decode a response body explicitly as UTF-8, then repair board mojibake."""
+    return _deep_repair(decode_json_bytes(response.content))
 
 
 _OPEN_REGION = re.compile(r"\b(?:worldwide|anywhere|global|africa|emea)\b", re.IGNORECASE)
@@ -66,15 +112,15 @@ def remotive_category_slugs(categories):
     return chosen or ["software-dev"]
 
 
-def _fetch_workingnomads():
+def _fetch_workingnomads(requester=None):
     """Working Nomads - public JSON feed (most reliable global source)."""
-    url = "https://www.workingnomads.com/api/exposed_jobs/"
+    requester = requester or PoliteRequester()
     try:
-        r = requests.get(url, headers=HEADERS, timeout=20)
-        if r.status_code != 200:
+        response = requester.get("workingnomads", SOURCE_URLS["workingnomads"])
+        if response is None or response.status_code != 200:
             return []
         jobs = []
-        for job in r.json():
+        for job in _decode_json(response):
             location = job.get('location') or 'Remote'
             jobs.append({
                 "title": job.get("title", "Untitled Role"),
@@ -102,33 +148,22 @@ def _remotive_job(job):
     }
 
 
-def _fetch_remotive():
-    """Remotive software and AI jobs that are not limited to the US, UK, or LATAM."""
+def _fetch_remotive(requester=None):
+    """Remotive's documented category slugs, filtered for open regions."""
+    requester = requester or PoliteRequester()
+    jobs = []
+    seen = set()
     try:
-        categories = requests.get(
-            "https://remotive.com/api/remote-jobs/categories",
-            headers=HEADERS,
-            timeout=20,
-        )
-        slugs = ["software-dev"]
-        if categories.status_code == 200:
-            payload = categories.json()
-            rows = payload.get("jobs") if isinstance(payload, dict) else payload
-            if isinstance(payload, dict) and not rows:
-                rows = payload.get("categories") or payload.get("data") or []
-            slugs = remotive_category_slugs(rows if isinstance(rows, list) else [])
-        jobs = []
-        seen = set()
-        for slug in slugs:
-            response = requests.get(
-                "https://remotive.com/api/remote-jobs",
-                headers=HEADERS,
+        for slug in rows_for("remotive", "category"):
+            response = requester.get(
+                "remotive",
+                SOURCE_URLS["remotive"],
                 params={"category": slug},
-                timeout=20,
             )
-            if response.status_code != 200:
+            if response is None or response.status_code != 200:
                 continue
-            for raw in response.json().get("jobs", []):
+            payload = _decode_json(response)
+            for raw in payload.get("jobs", []):
                 job = _remotive_job(raw)
                 if not job or job["url"] in seen:
                     continue
@@ -137,7 +172,7 @@ def _fetch_remotive():
         return jobs
     except Exception as e:
         print("  [Global][Remotive] Failed: " + str(e))
-        return []
+        return jobs
 
 
 def _himalayas_job(job):
@@ -157,25 +192,30 @@ def _himalayas_job(job):
     }
 
 
-def _fetch_himalayas():
-    """Worldwide software and machine-learning roles, two pages of each query."""
-    url = "https://himalayas.app/jobs/api/search"
+def _fetch_himalayas(requester=None):
+    """Every configured Himalayas query, with the original queries two pages deep."""
+    requester = requester or PoliteRequester()
     jobs = []
     seen = set()
     try:
-        for query in ("software engineer", "machine learning"):
-            for page in (1, 2):
-                response = requests.get(url, headers=HEADERS, params={
-                    "worldwide": "true",
-                    "sort": "recent",
-                    "q": query,
-                    "page": page,
-                }, timeout=20)
-                if response.status_code != 200:
+        for query in rows_for("himalayas", "q"):
+            pages = HIMALAYAS_PAGES.get(query, DEFAULT_HIMALAYAS_PAGES)
+            for page in range(1, pages + 1):
+                response = requester.get(
+                    "himalayas",
+                    SOURCE_URLS["himalayas"],
+                    params={
+                        "worldwide": "true",
+                        "sort": "recent",
+                        "q": query,
+                        "page": page,
+                    },
+                )
+                if response is None or response.status_code != 200:
                     break
-                batch = response.json().get("jobs") or []
+                batch = _decode_json(response).get("jobs") or []
                 for raw in batch:
-                    if not himalayas_is_software(raw):
+                    if query in _SOFTWARE_ONLY_QUERIES and not himalayas_is_software(raw):
                         continue
                     job = _himalayas_job(raw)
                     if job["url"] in seen:
@@ -209,17 +249,21 @@ def _remoteok_jobs(payload):
     return jobs
 
 
-def _fetch_remoteok():
-    """Remote OK dev and AI tags. Descriptions are the full posting."""
-    url = "https://remoteok.com/api"
+def _fetch_remoteok(requester=None):
+    """Remote OK's verified tags, deduplicated by job URL."""
+    requester = requester or PoliteRequester()
     jobs = []
     seen = set()
     try:
-        for tag in ("dev", "ai"):
-            response = requests.get(url, headers=HEADERS, params={"tag": tag}, timeout=25)
-            if response.status_code != 200:
+        for tag in rows_for("remoteok", "tag"):
+            response = requester.get(
+                "remoteok",
+                SOURCE_URLS["remoteok"],
+                params={"tag": tag},
+            )
+            if response is None or response.status_code != 200:
                 continue
-            for job in _remoteok_jobs(response.json()):
+            for job in _remoteok_jobs(_decode_json(response)):
                 if not keeps_open_region(job.get("location")) or job["url"] in seen:
                     continue
                 seen.add(job["url"])
@@ -230,35 +274,73 @@ def _fetch_remoteok():
         return jobs
 
 
-def _fetch_jobicy():
-    """Jobicy API."""
-    url = "https://jobicy.com/api/v2/remote-jobs?count=50"
+def _jobicy_job(job):
+    location = (
+        job.get('jobGeo') or job.get('jobLocation')
+        or job.get('location') or 'Global'
+    )
+    return {
+        "title": job.get("jobTitle") or job.get("title", "Untitled Role"),
+        "company": job.get("companyName") or job.get("company", "Unknown Company"),
+        "location": "Remote (" + str(location) + ")",
+        "url": job.get("url") or job.get("jobUrl") or "#",
+        "desc": _strip_html(
+            job.get("jobDescription") or job.get("description")
+            or job.get("jobExcerpt") or ""
+        ),
+    }
+
+
+def _fetch_jobicy(requester=None):
+    """Jobicy's public /api/jobs feed: the base list plus documented tag filters."""
+    requester = requester or PoliteRequester()
+    jobs = []
+    seen = set()
     try:
-        r = requests.get(url, headers=HEADERS, timeout=20)
-        if r.status_code != 200:
-            return []
-        data = r.json()
-        raw = data.get('jobs', []) if isinstance(data, dict) else data
-        jobs = []
-        for job in raw:
-            location = job.get('jobLocation') or job.get('location') or 'Global'
-            jobs.append({
-                "title": job.get("jobTitle") or job.get("title", "Untitled Role"),
-                "company": job.get("companyName") or job.get("company", "Unknown Company"),
-                "location": "Remote (" + str(location) + ")",
-                "url": job.get("url") or job.get("jobUrl") or "#",
-                "desc": _strip_html(job.get("jobDescription") or job.get("description", "")),
-            })
+        count_rows = rows_for("jobicy", "count")
+        count = count_rows[0] if count_rows else "50"
+        requests_to_make = [{"count": count}]
+        requests_to_make.extend(
+            {"count": count, "tag": tag}
+            for tag in rows_for("jobicy", "tag")
+        )
+        for params in requests_to_make:
+            response = requester.get(
+                "jobicy",
+                SOURCE_URLS["jobicy"],
+                params=params,
+            )
+            if response is None or response.status_code != 200:
+                continue
+            data = _decode_json(response)
+            raw = data.get('jobs', []) if isinstance(data, dict) else data
+            for item in raw:
+                job = _jobicy_job(item)
+                if job["url"] in seen:
+                    continue
+                seen.add(job["url"])
+                jobs.append(job)
         return jobs
     except Exception as e:
         print("  [Global][Jobicy] Failed: " + str(e))
-        return []
+        return jobs
 
 
 def get_live_remote_jobs():
     """Fetch live remote jobs from every reachable global source, in parallel."""
     print("  [Global] Fetching from remote job sources...")
+    counts = planned_request_counts()
+    plan = ", ".join(
+        name + "=" + str(count) for name, count in counts.items()
+    )
+    print("  [Global] Request plan: " + plan + " (total " + str(planned_request_total()) + ").")
+    if SKIPPED_FETCH_PARAMETERS:
+        print(
+            "  [Global] Unsupported parameter rows skipped: "
+            + str(len(SKIPPED_FETCH_PARAMETERS)) + " (see fetch_config)."
+        )
 
+    requester = PoliteRequester()
     fetchers = [
         ("WorkingNomads", _fetch_workingnomads),
         ("Remotive", _fetch_remotive),
@@ -269,7 +351,9 @@ def get_live_remote_jobs():
 
     all_jobs = []
     with ThreadPoolExecutor(max_workers=len(fetchers)) as executor:
-        futures = {executor.submit(fn): name for name, fn in fetchers}
+        futures = {
+            executor.submit(fn, requester): name for name, fn in fetchers
+        }
         for future in as_completed(futures):
             name = futures[future]
             try:
@@ -280,4 +364,8 @@ def get_live_remote_jobs():
             except Exception as e:
                 print("  [Global][" + name + "] Error: " + str(e))
 
+    print(
+        "  [Global] Requests made: " + str(requester.requests_made)
+        + " / cap " + str(requester.budget.max_total) + "."
+    )
     return all_jobs

@@ -4,6 +4,8 @@ import requests
 from datetime import datetime
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
+from .fetch_config import USER_AGENT
+
 # RSS summaries shorter than this are teasers, not full descriptions.
 TEASER_DESCRIPTION_LIMIT = 400
 
@@ -14,7 +16,7 @@ _TITLE_NOISE = re.compile(
 _HOW_TO = re.compile(r"\bhow to\b", re.IGNORECASE)
 
 HEADERS = {
-    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
+    "User-Agent": USER_AGENT,
 }
 
 
