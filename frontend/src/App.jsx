@@ -34,6 +34,8 @@ export default function App({ bootstrap }) {
   const [sortOrder, setSortOrder] = useState('recommended');
   const [appliedCount, setAppliedCount] = useState(Number(bootstrap.appliedCount) || 0);
   const [hiddenCount, setHiddenCount] = useState(Number(bootstrap.dismissedCount) || 0);
+  const [profiles, setProfiles] = useState(bootstrap.profiles || {});
+  const [activeProfiles, setActiveProfiles] = useState(bootstrap.activeProfiles || {});
   const [workspaceScope, setWorkspaceScope] = useState(null);
   const [decisionJob, setDecisionJob] = useState(null);
   const [drawerJob, setDrawerJob] = useState(null);
@@ -103,6 +105,7 @@ export default function App({ bootstrap }) {
           url: job.url,
           source: job.source,
           score: job.score,
+          profileName: job.profileName,
         },
       });
       setJobs((current) => current.filter((item) => item.key !== job.key));
@@ -123,6 +126,36 @@ export default function App({ bootstrap }) {
       if (Array.isArray(data)) setJobs(data);
     } catch {
       /* Keep the current list if the refresh fails. */
+    }
+  };
+
+  const loadProfiles = useCallback(async () => {
+    try {
+      const data = await api('/api/profiles');
+      setProfiles(data.profiles || {});
+      setActiveProfiles(data.active || {});
+    } catch {
+      notify('Could not load profiles');
+    }
+  }, [notify]);
+
+  useEffect(() => {
+    loadProfiles();
+  }, [loadProfiles]);
+
+  const changeProfile = async (profileId) => {
+    if (!profileId || profileId === activeProfiles[tab]?.id) return;
+    try {
+      const data = await api('/api/profile/active', 'POST', {
+        scope: tab,
+        profile_id: profileId,
+      });
+      setProfiles(data.profiles || {});
+      setActiveProfiles(data.active || {});
+      await refreshJobs();
+      notify(`Profile: ${data.active?.[tab]?.name || profileId}`);
+    } catch (error) {
+      notify(error.message || 'Could not switch profile');
     }
   };
 
@@ -195,6 +228,10 @@ export default function App({ bootstrap }) {
             red_flags: job.redFlags || [],
             highlights: matchingHighlights(job, activeFilters),
             teaser: Boolean(job.teaser),
+            profile_id: job.profile_id,
+            batch_id: job.batch_id,
+            scored_at: job.scored_at,
+            fetched_under_profile: job.fetched_under_profile,
           })),
         }),
       });
@@ -271,6 +308,9 @@ export default function App({ bootstrap }) {
             sortOrder={sortOrder}
             onSortChange={setSortOrder}
             visibleCount={visibleJobs.length}
+            profiles={profiles[tab] || []}
+            activeProfileId={activeProfiles[tab]?.id || 'custom'}
+            onProfileChange={changeProfile}
           />
 
           <div
@@ -365,6 +405,7 @@ export default function App({ bootstrap }) {
           onSaved={async () => {
             setWorkspaceScope(null);
             await loadKeywords();
+            await loadProfiles();
             await refreshJobs();
             notify('Keyword workspace saved — scores refreshed');
           }}

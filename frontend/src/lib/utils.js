@@ -7,16 +7,23 @@ export function escapeRegExp(value) {
 }
 
 export function skillMatches(text, skill) {
-  const needle = String(skill || '').toLowerCase().trim();
+  const needle = String(skill || '').toLowerCase().replace(/\s+/g, ' ').trim();
   if (!needle) return false;
-  if (/^[a-z0-9]+(?:[ /-][a-z0-9]+)*$/.test(needle)) {
-    try {
-      return new RegExp(`\\b${escapeRegExp(needle)}\\b`).test(text);
-    } catch {
-      return text.includes(needle);
-    }
+  const haystack = String(text || '').toLowerCase();
+  try {
+    // ASCII lookarounds, matching the Python scorer. JavaScript \b and \w are
+    // ASCII here, but an explicit class keeps punctuation terms in step.
+    return new RegExp(`(?:^|[^A-Za-z0-9_])${escapeRegExp(needle)}(?![A-Za-z0-9_])`).test(
+      haystack,
+    );
+  } catch {
+    return haystack.includes(needle);
   }
-  return text.includes(needle);
+}
+
+export function jobText(job) {
+  const body = job?.teaser ? '' : job?.desc || '';
+  return `${job?.title || ''} ${body}`.trim().toLowerCase();
 }
 
 export function enabledValues(filters, type) {
@@ -28,9 +35,7 @@ export function keywordsForScope(keywords, scope) {
 }
 
 export function matchingHighlights(job, filters) {
-  const text = (job.teaser
-    ? `${job.title || ''}`
-    : `${job.title || ''} ${job.desc || ''}`).toLowerCase();
+  const text = jobText(job);
   return enabledValues(filters, 'focus').filter((keyword) => skillMatches(text, keyword));
 }
 
@@ -39,7 +44,7 @@ export function isFocused(job, filters) {
 }
 
 export function passesFilters(job, filters, strictness) {
-  const text = `${job.title || ''} ${job.desc || ''}`.toLowerCase();
+  const text = jobText(job);
 
   for (const keyword of enabledValues(filters, 'exclude')) {
     if (skillMatches(text, keyword)) return false;

@@ -123,6 +123,9 @@ def _row_html(decision, status):
         meta_parts.append(('Applied ' if status == 'applied' else 'Hidden ') + date)
 
     badges = ['<span class="badge badge-score">Score ' + html.escape(str(score)) + '</span>']
+    profile_name = (decision.get('profile_name') or decision.get('profileName') or '').strip()
+    if profile_name:
+        badges.append('<span class="badge">' + html.escape(profile_name) + '</span>')
     if status == 'dismissed':
         badges.append('<span class="badge badge-reason">' + html.escape(decision.get('reason') or 'No reason given') + '</span>')
         note = (decision.get('note') or '').strip()

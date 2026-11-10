@@ -1,4 +1,4 @@
-import { ArrowUpDown, ChevronDown, Filter, Globe2, MapPin } from 'lucide-react';
+import { ArrowUpDown, ChevronDown, Filter, Globe2, MapPin, UserRound } from 'lucide-react';
 
 const STRICTNESS = [
   { value: 'strict', label: 'Strict' },
@@ -15,6 +15,9 @@ export default function FilterBar({
   sortOrder,
   onSortChange,
   visibleCount,
+  profiles = [],
+  activeProfileId = 'custom',
+  onProfileChange,
 }) {
   return (
     <div className="glass-panel sticky top-3 z-20 flex flex-col gap-4 px-4 py-3 sm:px-5 xl:flex-row xl:items-center xl:justify-between">
@@ -55,6 +58,30 @@ export default function FilterBar({
       </div>
 
       <div className="flex flex-wrap items-center gap-3">
+        {profiles.length > 0 && (
+          <div className="flex items-center gap-2">
+            <UserRound className="h-3.5 w-3.5 text-slate-600" />
+            <span className="text-[10px] font-semibold uppercase tracking-[0.12em] text-slate-500">
+              Profile
+            </span>
+            <div className="relative">
+              <select
+                value={activeProfileId}
+                onChange={(event) => onProfileChange?.(event.target.value)}
+                className="select-dark min-w-[164px] appearance-none pr-8 text-[11px]"
+                aria-label="Active scoring profile"
+              >
+                {profiles.map((profile) => (
+                  <option key={profile.id} value={profile.id}>
+                    {profile.name}
+                  </option>
+                ))}
+              </select>
+              <ChevronDown className="pointer-events-none absolute right-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-500" />
+            </div>
+          </div>
+        )}
+
         <div className="flex items-center gap-2">
           <Filter className="h-3.5 w-3.5 text-slate-600" />
           <span className="text-[10px] font-semibold uppercase tracking-[0.12em] text-slate-500">Strictness</span>

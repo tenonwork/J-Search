@@ -22,8 +22,9 @@ class GlobalFeedFilterTests(unittest.TestCase):
 
     def test_clearance_wording_matches_without_catching_internal(self):
         citizenship = "this role requires u.s. citizenship and an active ts/sci clearance."
-        self.assertTrue(_matches_skill(citizenship, "u.s. citizen"))
+        self.assertFalse(_matches_skill(citizenship, "u.s. citizen"))
         self.assertTrue(_matches_skill(citizenship, "u.s. citizenship"))
+        self.assertTrue(_matches_skill("requires u.s. citizen status", "u.s. citizen"))
         self.assertTrue(_matches_skill(citizenship, "ts/sci"))
         self.assertTrue(_matches_skill("requires us citizenship", "us citizenship"))
         self.assertTrue(_matches_skill("an active clearance is required", "active clearance"))

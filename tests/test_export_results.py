@@ -27,6 +27,10 @@ def _payload(fmt='json'):
                 'matches': ['python', 'react'],
                 'red_flags': ['senior'],
                 'highlights': ['react'],
+                'profile_id': 'global-core',
+                'batch_id': '20261110T090000-abc123',
+                'scored_at': '2026-11-10T09:00:00+00:00',
+                'fetched_under_profile': 'global-core',
             },
             {
                 'title': 'Data Analyst',
@@ -61,6 +65,28 @@ class ExportResultsTests(unittest.TestCase):
         self.assertIn('python', role['matches'])
         self.assertIn('senior', role['red_flags'])
         self.assertIn('react', role['highlights'])
+
+    def test_result_metadata_is_exported_and_nulls_are_omitted(self):
+        filename, _content_type, body = export_results.build_export(_payload())
+        data = json.loads(body)
+        role = data['jobs'][0]
+        self.assertEqual(role['profile_id'], 'global-core')
+        self.assertEqual(role['batch_id'], '20261110T090000-abc123')
+        self.assertEqual(role['scored_at'], '2026-11-10T09:00:00+00:00')
+        self.assertEqual(role['fetched_under_profile'], 'global-core')
+        # Pre-existing rows have no metadata; export omits the keys entirely.
+        self.assertNotIn('profile_id', data['jobs'][1])
+        self.assertNotIn('batch_id', data['jobs'][1])
+        self.assertNotIn('scored_at', data['jobs'][1])
+        self.assertNotIn('fetched_under_profile', data['jobs'][1])
+
+        _filename, _type, docx = export_results.build_export(
+            {**_payload(), 'format': 'docx'}
+        )
+        document = Document(BytesIO(docx))
+        text = '\n'.join(paragraph.text for paragraph in document.paragraphs)
+        self.assertIn('Profile: global-core', text)
+        self.assertIn('Batch: 20261110T090000-abc123', text)
 
     def test_profile_id_is_recorded_when_the_export_names_a_tier(self):
         payload = _payload()

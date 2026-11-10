@@ -53,8 +53,14 @@ export default function JobCard({ job, focused, onReview, onApplied, onDismiss }
               </span>
             </div>
           </div>
-          <div className="hidden sm:block">
+          <div className="hidden sm:flex sm:flex-col sm:items-center sm:gap-1.5">
             <ScoreRing score={job.score} />
+            <span
+              className="max-w-[104px] truncate text-center text-[8px] font-semibold uppercase tracking-[0.12em] text-slate-600"
+              title={job.profileName || 'Custom (workspace)'}
+            >
+              {job.profileName || 'Custom (workspace)'}
+            </span>
           </div>
         </div>
 
@@ -103,7 +109,15 @@ export default function JobCard({ job, focused, onReview, onApplied, onDismiss }
       </div>
 
       <div className="flex items-center justify-between border-t border-white/[0.05] pt-3 sm:hidden">
-        <ScoreRing score={job.score} />
+        <div className="flex flex-col items-center gap-1">
+          <ScoreRing score={job.score} />
+          <span
+            className="max-w-[104px] truncate text-center text-[8px] font-semibold uppercase tracking-[0.12em] text-slate-600"
+            title={job.profileName || 'Custom (workspace)'}
+          >
+            {job.profileName || 'Custom (workspace)'}
+          </span>
+        </div>
         <a
           href={job.url || '#'}
           target="_blank"

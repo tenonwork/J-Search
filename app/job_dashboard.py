@@ -1,6 +1,7 @@
 import os
 import re
 import json
+from datetime import datetime, timezone
 from urllib.parse import urlparse
 
 from .paths import DASHBOARD_PATH
@@ -142,6 +143,177 @@ _PROFILE_WEIGHT_RANGES = {
     "dealbreaker_weight": (-100, 0),
 }
 
+# Every scoring group is matched against one of these slices of a posting.
+GROUP_SCOPES = ("title", "body", "both")
+MAX_GROUP_TERMS = 300
+MAX_GROUP_NAME_LENGTH = 80
+
+_LEGACY_POSITIVE_GROUPS = (
+    ("core_skills", "core_weight", "Core skills"),
+    ("ai_skills", "ai_weight", "AI & infrastructure"),
+    ("good_matches", "good_weight", "Good matches"),
+    ("pos_skills", "pos_weight", "POS systems"),
+)
+
+
+def _normalise_term(value):
+    """Normalise one keyword for scoring, or return an empty string."""
+    if not isinstance(value, str):
+        return ""
+    value = " ".join(value.lower().split()).strip(" ,;:")
+    if not value or len(value) > 60:
+        return ""
+    return value
+
+
+def _normalise_terms(values, max_terms=MAX_GROUP_TERMS):
+    if not isinstance(values, (list, tuple)):
+        return []
+    out = []
+    seen = set()
+    for value in values:
+        term = _normalise_term(value)
+        if not term or term in seen:
+            continue
+        seen.add(term)
+        out.append(term)
+        if len(out) >= max_terms:
+            break
+    return out
+
+
+def normalize_group(group, kind="positive", max_terms=MAX_GROUP_TERMS):
+    """Return one safe scoring group, or None when it has no usable content.
+
+    ``kind`` is ``positive`` (adds points and appears as a match) or
+    ``dealbreaker`` (subtracts points and, unless ``red_flag`` is false,
+    appears as a red flag).
+    """
+    if not isinstance(group, dict):
+        return None
+    name = " ".join(str(group.get("name") or "").split())[:MAX_GROUP_NAME_LENGTH]
+    if not name:
+        return None
+    try:
+        weight = int(group.get("weight"))
+    except (TypeError, ValueError):
+        return None
+    scope = str(group.get("scope") or "both").strip().lower()
+    if scope not in GROUP_SCOPES:
+        scope = "both"
+    keywords = _normalise_terms(group.get("keywords"), max_terms)
+    if not keywords:
+        return None
+
+    if kind == "dealbreaker":
+        weight = max(-100, min(0, weight))
+        red_flag = bool(group.get("red_flag", True))
+    else:
+        weight = max(0, min(100, weight))
+        red_flag = False
+    return {
+        "name": name,
+        "weight": weight,
+        "scope": scope,
+        "keywords": keywords,
+        "kind": "dealbreaker" if kind == "dealbreaker" else "positive",
+        "red_flag": red_flag,
+    }
+
+
+def normalize_group_list(groups, kind="positive", max_terms=MAX_GROUP_TERMS):
+    """Normalise a list of groups, dropping invalid or duplicate names."""
+    if not isinstance(groups, (list, tuple)):
+        return []
+    out = []
+    seen = set()
+    for raw in groups:
+        group = normalize_group(raw, kind, max_terms)
+        if not group:
+            continue
+        key = group["name"].lower()
+        if key in seen:
+            continue
+        seen.add(key)
+        out.append(group)
+    return out
+
+
+def _legacy_positive_groups(config):
+    scopes = config.get("group_scopes")
+    scopes = scopes if isinstance(scopes, dict) else {}
+    groups = []
+    for field, weight_key, label in _LEGACY_POSITIVE_GROUPS:
+        keywords = _normalise_terms(config.get(field) or [])
+        if not keywords:
+            continue
+        try:
+            weight = int(config.get(weight_key, DEFAULT_SCORING_CONFIG[weight_key]))
+        except (TypeError, ValueError):
+            weight = int(DEFAULT_SCORING_CONFIG[weight_key])
+        group = normalize_group({
+            "name": label,
+            "weight": weight,
+            "scope": scopes.get(field, "both"),
+            "keywords": keywords,
+        }, "positive")
+        if group:
+            groups.append(group)
+    return groups
+
+
+def _legacy_dealbreaker_groups(config):
+    keywords = _normalise_terms(
+        config.get("dealbreakers", DEFAULT_SCORING_CONFIG["dealbreakers"])
+    )
+    if not keywords:
+        return []
+    scopes = config.get("group_scopes")
+    scopes = scopes if isinstance(scopes, dict) else {}
+    try:
+        weight = int(
+            config.get("dealbreaker_weight", DEFAULT_SCORING_CONFIG["dealbreaker_weight"])
+        )
+    except (TypeError, ValueError):
+        weight = int(DEFAULT_SCORING_CONFIG["dealbreaker_weight"])
+    group = normalize_group({
+        "name": "Dealbreakers",
+        "weight": weight,
+        "scope": scopes.get("dealbreakers", "both"),
+        "keywords": keywords,
+        "red_flag": True,
+    }, "dealbreaker")
+    return [group] if group else []
+
+
+def compile_legacy_groups(config):
+    """Compile the flat profile model into the one normalised group list."""
+    return _legacy_positive_groups(config) + _legacy_dealbreaker_groups(config)
+
+
+def scoring_groups(config):
+    """The groups score_job walks: explicit groups or the flat legacy model."""
+    groups = config.get("groups") if isinstance(config, dict) else None
+    if isinstance(groups, list):
+        return groups
+    return compile_legacy_groups(config or {})
+
+
+def title_text(job):
+    return str(job.get("title", "") or "").lower()
+
+
+def body_text(job):
+    """Description text used for scoring. Teasers are title-only postings."""
+    if job.get("teaser"):
+        return ""
+    return str(job.get("desc", "") or "").lower()
+
+
+def job_text(job):
+    """The posting text used for highlight/hide filters and full-text groups."""
+    return (title_text(job) + " " + body_text(job)).strip()
+
 
 def normalize_scoring_profile(profile):
     """Return only valid, normalised profile overrides.
@@ -182,6 +354,23 @@ def normalize_scoring_profile(profile):
             continue
         clean[field] = max(low, min(high, value))
 
+    # V2 profiles use named groups with their own scopes and weights. They are
+    # preserved here so the loader and score_job share one code path with the
+    # legacy flat lists.
+    if "groups" in profile:
+        clean["groups"] = normalize_group_list(profile.get("groups"), "positive")
+    if "dealbreaker_groups" in profile:
+        clean["dealbreaker_groups"] = normalize_group_list(
+            profile.get("dealbreaker_groups"), "dealbreaker"
+        )
+    if "group_scopes" in profile and isinstance(profile.get("group_scopes"), dict):
+        scopes = {}
+        for field, scope in profile["group_scopes"].items():
+            if field in _PROFILE_LIST_FIELDS and scope in GROUP_SCOPES:
+                scopes[field] = scope
+        if scopes:
+            clean["group_scopes"] = scopes
+
     return clean
 
 
@@ -189,14 +378,32 @@ def get_scoring_config(preset=None, profile=None):
     """Build a scoring config from defaults, a saved profile and a preset.
 
     Every list is rebuilt so callers can never mutate DEFAULT_SCORING_CONFIG
-    through a returned config.
+    through a returned config. Both the legacy flat profile and a v2 profile's
+    named groups are compiled into ``config['groups']``; score_job walks only
+    that list.
     """
     config = {}
     for key, value in DEFAULT_SCORING_CONFIG.items():
         config[key] = list(value) if isinstance(value, list) else value
 
-    for key, value in normalize_scoring_profile(profile or {}).items():
+    normalized = normalize_scoring_profile(profile or {})
+    group_scopes = normalized.pop("group_scopes", {})
+    explicit_groups = normalized.pop("groups", None)
+    explicit_dealbreakers = normalized.pop("dealbreaker_groups", None)
+    for key, value in normalized.items():
         config[key] = list(value) if isinstance(value, list) else value
+
+    config["group_scopes"] = dict(group_scopes)
+    if explicit_groups is not None or explicit_dealbreakers is not None:
+        groups = list(explicit_groups) if explicit_groups is not None else _legacy_positive_groups(config)
+        groups += (
+            list(explicit_dealbreakers)
+            if explicit_dealbreakers is not None
+            else _legacy_dealbreaker_groups(config)
+        )
+        config["groups"] = groups
+    else:
+        config["groups"] = compile_legacy_groups(config)
 
     if preset == "strict":
         config["enforce_dealbreakers_remote"] = True
@@ -307,72 +514,51 @@ def job_key(url, title='', company='', location=''):
     return normalized or 'unknown'
 
 
-_WORD_SAFE = re.compile(r"^[a-z0-9]+(?:[ \-/][a-z0-9]+)*$")
-
-
 def _matches_skill(text, skill):
     """Match one configured keyword against lower-cased job text.
 
-    Plain words use word boundaries, preserving the existing protection
-    against "pos" matching "position". Terms with punctuation that \\b cannot
-    express (c++, c#, .net, node.js) fall back to literal matching.
+    Both ends are guarded with explicit ASCII lookarounds. ``\\b`` alone was
+    not enough for punctuation terms (``c++17``, ``.NET8``, ``node.jsx``) and
+    Python's Unicode-aware ``\\w`` disagreed with JavaScript. ASCII lookarounds
+    give the scorer and the dashboard the same boundary rule.
     """
     skill = " ".join(str(skill or "").lower().split())
     if not skill:
         return False
-    if _WORD_SAFE.match(skill):
-        return re.search(r"\b" + re.escape(skill) + r"\b", text) is not None
-    return skill in text
+    pattern = r"(?<![A-Za-z0-9_])" + re.escape(skill) + r"(?![A-Za-z0-9_])"
+    return re.search(pattern, text) is not None
 
 
 def score_job(job, config=None):
     if config is None:
         config = DEFAULT_SCORING_CONFIG
 
-    score = 0
-    # A teaser is a two-line RSS summary. Score the title only so those
-    # keywords are not treated as a full description.
-    body = '' if job.get('teaser') else (job.get('desc', '') or '')
-    text = ((job.get('title', '') or '') + " " + body).lower()
+    texts = {
+        "title": title_text(job),
+        "body": body_text(job),
+    }
+    texts["both"] = (texts["title"] + " " + texts["body"]).strip()
 
+    score = 0
     matches_found = []
     red_flags_found = []
+    match_keys = set()
+    red_flag_keys = set()
 
-    core_skills = config.get('core_skills', DEFAULT_SCORING_CONFIG['core_skills'])
-    core_weight = config.get('core_weight', 8)
-    ai_skills = config.get('ai_skills', DEFAULT_SCORING_CONFIG['ai_skills'])
-    ai_weight = config.get('ai_weight', 5)
-    good_matches = config.get('good_matches', DEFAULT_SCORING_CONFIG['good_matches'])
-    good_weight = config.get('good_weight', 5)
-    pos_skills = config.get('pos_skills', DEFAULT_SCORING_CONFIG['pos_skills'])
-    pos_weight = config.get('pos_weight', 5)
-    dealbreakers = config.get('dealbreakers', DEFAULT_SCORING_CONFIG['dealbreakers'])
-    dealbreaker_weight = config.get('dealbreaker_weight', -30)
-
-    for word in core_skills:
-        if _matches_skill(text, word):
-            score += core_weight
-            matches_found.append(word)
-
-    for word in ai_skills:
-        if _matches_skill(text, word):
-            score += ai_weight
-            matches_found.append(word)
-
-    for word in good_matches:
-        if _matches_skill(text, word):
-            score += good_weight
-            matches_found.append(word)
-
-    for word in pos_skills:
-        if _matches_skill(text, word):
-            score += pos_weight
-            matches_found.append(word)
-
-    for word in dealbreakers:
-        if _matches_skill(text, word):
-            score += dealbreaker_weight
-            red_flags_found.append(word)
+    for group in scoring_groups(config):
+        text = texts.get(group.get("scope"), texts["both"])
+        for word in group.get("keywords") or []:
+            if not _matches_skill(text, word):
+                continue
+            weight = int(group.get("weight", 0))
+            score += weight
+            if group.get("kind") == "dealbreaker":
+                if group.get("red_flag", True) and word not in red_flag_keys:
+                    red_flag_keys.add(word)
+                    red_flags_found.append(word)
+            elif word not in match_keys:
+                match_keys.add(word)
+                matches_found.append(word)
 
     return score, matches_found, red_flags_found
 
@@ -386,9 +572,9 @@ def passes_filters(job, config=None, strictness="balanced", exclude_keywords=())
     if config is None:
         config = DEFAULT_SCORING_CONFIG
 
-    text = (
-        (job.get("title", "") or "") + " " + (job.get("desc", "") or "")
-    ).lower()
+    # Use the same title-only text for teasers that the scorer uses. Including
+    # a teaser's short body here made the filter disagree with the score.
+    text = job_text(job)
 
     for keyword in exclude_keywords:
         if _matches_skill(text, keyword):
@@ -416,13 +602,16 @@ def passes_filters(job, config=None, strictness="balanced", exclude_keywords=())
 
 
 def build_dashboard(remote_jobs=None, local_leads=None, config=None, configs=None,
-                    exclude_keys=None, applied_count=0, dismissed_count=0):
+                    exclude_keys=None, applied_count=0, dismissed_count=0,
+                    profile_catalog=None, active_profiles=None,
+                    latest_batches=None):
     remote_jobs = remote_jobs or []
     local_leads = local_leads or []
     if config is None:
         config = DEFAULT_SCORING_CONFIG
     configs = configs if isinstance(configs, dict) else {}
     exclude_keys = set(exclude_keys or ())
+    scored_at = datetime.now(timezone.utc).replace(microsecond=0).isoformat()
 
     all_jobs_data = []
 
@@ -448,6 +637,11 @@ def build_dashboard(remote_jobs=None, local_leads=None, config=None, configs=Non
             "redFlags": bads,
             "source": source,
             "teaser": bool(job.get('teaser')),
+            "profile_id": job_config.get("profile_id") or "custom",
+            "profileName": job_config.get("profile_name") or "Custom (workspace)",
+            "batch_id": job.get("batch_id"),
+            "fetched_under_profile": job.get("fetched_under_profile"),
+            "scored_at": scored_at,
         })
 
     for job in remote_jobs:
@@ -460,6 +654,9 @@ def build_dashboard(remote_jobs=None, local_leads=None, config=None, configs=Non
         "jobs": all_jobs_data,
         "appliedCount": applied_count,
         "dismissedCount": dismissed_count,
+        "profiles": profile_catalog if isinstance(profile_catalog, dict) else {},
+        "activeProfiles": active_profiles if isinstance(active_profiles, dict) else {},
+        "latestBatches": latest_batches if isinstance(latest_batches, dict) else {},
     }
     bootstrap_json = json.dumps(bootstrap).replace('</', '<\\/')
     html_content = DASHBOARD_SHELL.replace('__BOOTSTRAP_JSON__', bootstrap_json)

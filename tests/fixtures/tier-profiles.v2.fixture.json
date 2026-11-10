@@ -1,0 +1,509 @@
+{
+  "version": 2,
+  "notes": [
+    "Sanitised fixture for the v2 named-group loader. It keeps the production group names, scopes and weights but only the terms the tests assert on."
+  ],
+  "regression_checks": [
+    {
+      "profile": "global-core",
+      "must_surface": "Focused | Software Engineer (f/m/d)",
+      "min_score": 35
+    },
+    {
+      "profile": "global-core",
+      "must_not_surface": [
+        "Defense Unicorns | Forward Deployed Engineer (FDE) C-UAS",
+        "Taktile | People Ops Intern",
+        "Circuithub | Software Engineer, Operations Research"
+      ]
+    }
+  ],
+  "profiles": [
+    {
+      "id": "global-core",
+      "name": "Global core",
+      "scope": "global",
+      "tier": "core",
+      "groups": [
+        {
+          "name": "Role-type",
+          "weight": 8,
+          "scope": "title",
+          "keywords": ["intern", "software engineer"]
+        },
+        {
+          "name": "AI & infrastructure",
+          "weight": 10,
+          "scope": "both",
+          "keywords": ["claude"]
+        },
+        {
+          "name": "Core skills",
+          "weight": 4,
+          "scope": "both",
+          "keywords": ["react", "typescript", "javascript", "sql", "llm"]
+        },
+        {
+          "name": "Good matches",
+          "weight": 3,
+          "scope": "both",
+          "keywords": ["remote"]
+        }
+      ],
+      "dealbreaker_groups": [
+        {
+          "name": "Seniority",
+          "weight": -40,
+          "scope": "title",
+          "keywords": ["senior", "principal"]
+        },
+        {
+          "name": "Experience threshold",
+          "weight": -40,
+          "scope": "both",
+          "keywords": ["5+ years"]
+        },
+        {
+          "name": "Clearance & authorization",
+          "weight": -40,
+          "scope": "both",
+          "keywords": ["u.s. citizenship", "ts/sci"]
+        },
+        {
+          "name": "Off-target roles",
+          "weight": -40,
+          "scope": "both",
+          "keywords": ["people ops", "operations research"]
+        },
+        {
+          "name": "Internship & graduate",
+          "weight": -40,
+          "scope": "both",
+          "keywords": ["internship"]
+        },
+        {
+          "name": "Language & admin",
+          "weight": -40,
+          "scope": "both",
+          "keywords": ["m/w/d"]
+        },
+        {
+          "name": "Degree (soft)",
+          "weight": -10,
+          "scope": "both",
+          "red_flag": false,
+          "keywords": ["bachelor"]
+        }
+      ]
+    },
+    {
+      "id": "global-adjacent",
+      "name": "Global adjacent",
+      "scope": "global",
+      "tier": "adjacent",
+      "groups": [
+        {
+          "name": "Role-type",
+          "weight": 8,
+          "scope": "title",
+          "keywords": ["intern", "software engineer"]
+        },
+        {
+          "name": "Adjacent roles",
+          "weight": 8,
+          "scope": "title",
+          "keywords": ["it support"]
+        },
+        {
+          "name": "AI & infrastructure",
+          "weight": 5,
+          "scope": "both",
+          "keywords": ["claude"]
+        },
+        {
+          "name": "Core skills",
+          "weight": 3,
+          "scope": "both",
+          "keywords": ["react", "typescript", "javascript", "sql", "llm"]
+        },
+        {
+          "name": "Good matches",
+          "weight": 3,
+          "scope": "both",
+          "keywords": ["remote"]
+        }
+      ],
+      "dealbreaker_groups": [
+        {
+          "name": "Seniority",
+          "weight": -40,
+          "scope": "title",
+          "keywords": ["senior", "principal"]
+        },
+        {
+          "name": "Experience threshold",
+          "weight": -40,
+          "scope": "both",
+          "keywords": ["5+ years"]
+        },
+        {
+          "name": "Clearance & authorization",
+          "weight": -40,
+          "scope": "both",
+          "keywords": ["u.s. citizenship", "ts/sci"]
+        },
+        {
+          "name": "Off-target roles",
+          "weight": -40,
+          "scope": "both",
+          "keywords": ["people ops", "operations research"]
+        },
+        {
+          "name": "Internship & graduate",
+          "weight": -40,
+          "scope": "both",
+          "keywords": ["internship"]
+        },
+        {
+          "name": "Language & admin",
+          "weight": -40,
+          "scope": "both",
+          "keywords": ["m/w/d"]
+        },
+        {
+          "name": "Degree (soft)",
+          "weight": -10,
+          "scope": "both",
+          "red_flag": false,
+          "keywords": ["bachelor"]
+        }
+      ]
+    },
+    {
+      "id": "global-wide",
+      "name": "Global wide",
+      "scope": "global",
+      "tier": "wide",
+      "groups": [
+        {
+          "name": "Role-type",
+          "weight": 8,
+          "scope": "title",
+          "keywords": ["intern", "software engineer"]
+        },
+        {
+          "name": "Teaching & training",
+          "weight": 8,
+          "scope": "title",
+          "keywords": ["teacher"]
+        },
+        {
+          "name": "Core skills",
+          "weight": 2,
+          "scope": "both",
+          "keywords": ["react", "typescript", "javascript", "sql", "llm"]
+        },
+        {
+          "name": "Good matches",
+          "weight": 3,
+          "scope": "both",
+          "keywords": ["remote"]
+        }
+      ],
+      "dealbreaker_groups": [
+        {
+          "name": "Seniority",
+          "weight": -40,
+          "scope": "title",
+          "keywords": ["senior", "principal"]
+        },
+        {
+          "name": "Experience threshold",
+          "weight": -40,
+          "scope": "both",
+          "keywords": ["5+ years"]
+        },
+        {
+          "name": "Clearance & authorization",
+          "weight": -40,
+          "scope": "both",
+          "keywords": ["u.s. citizenship", "ts/sci"]
+        },
+        {
+          "name": "Off-target roles",
+          "weight": -40,
+          "scope": "both",
+          "keywords": ["people ops", "operations research"]
+        },
+        {
+          "name": "Internship & graduate",
+          "weight": -40,
+          "scope": "both",
+          "keywords": ["internship"]
+        },
+        {
+          "name": "Language & admin",
+          "weight": -40,
+          "scope": "both",
+          "keywords": ["m/w/d"]
+        },
+        {
+          "name": "Degree (soft)",
+          "weight": -10,
+          "scope": "both",
+          "red_flag": false,
+          "keywords": ["bachelor"]
+        }
+      ]
+    },
+    {
+      "id": "local-core",
+      "name": "Local core",
+      "scope": "local",
+      "tier": "core",
+      "groups": [
+        {
+          "name": "Role-type",
+          "weight": 8,
+          "scope": "title",
+          "keywords": ["intern", "software engineer"]
+        },
+        {
+          "name": "AI & infrastructure",
+          "weight": 10,
+          "scope": "both",
+          "keywords": ["claude"]
+        },
+        {
+          "name": "Core skills",
+          "weight": 4,
+          "scope": "both",
+          "keywords": ["react", "typescript", "javascript", "sql", "llm"]
+        },
+        {
+          "name": "Good matches",
+          "weight": 5,
+          "scope": "both",
+          "keywords": ["remote"]
+        },
+        {
+          "name": "POS systems",
+          "weight": 5,
+          "scope": "both",
+          "keywords": ["point of sale"]
+        }
+      ],
+      "dealbreaker_groups": [
+        {
+          "name": "Seniority",
+          "weight": -40,
+          "scope": "title",
+          "keywords": ["senior", "principal"]
+        },
+        {
+          "name": "Experience threshold",
+          "weight": -40,
+          "scope": "both",
+          "keywords": ["5+ years"]
+        },
+        {
+          "name": "Clearance & authorization",
+          "weight": -40,
+          "scope": "both",
+          "keywords": ["u.s. citizenship", "ts/sci"]
+        },
+        {
+          "name": "Off-target roles",
+          "weight": -40,
+          "scope": "both",
+          "keywords": ["people ops", "operations research"]
+        },
+        {
+          "name": "Internship & graduate",
+          "weight": -40,
+          "scope": "both",
+          "keywords": ["internship"]
+        },
+        {
+          "name": "Language & admin",
+          "weight": -40,
+          "scope": "both",
+          "keywords": ["m/w/d"]
+        },
+        {
+          "name": "Degree (soft)",
+          "weight": -10,
+          "scope": "both",
+          "red_flag": false,
+          "keywords": ["bachelor"]
+        }
+      ]
+    },
+    {
+      "id": "local-adjacent",
+      "name": "Local adjacent",
+      "scope": "local",
+      "tier": "adjacent",
+      "groups": [
+        {
+          "name": "Role-type",
+          "weight": 8,
+          "scope": "title",
+          "keywords": ["intern", "software engineer"]
+        },
+        {
+          "name": "Adjacent roles",
+          "weight": 8,
+          "scope": "title",
+          "keywords": ["it support"]
+        },
+        {
+          "name": "AI & infrastructure",
+          "weight": 5,
+          "scope": "both",
+          "keywords": ["claude"]
+        },
+        {
+          "name": "Core skills",
+          "weight": 3,
+          "scope": "both",
+          "keywords": ["react", "typescript", "javascript", "sql", "llm"]
+        },
+        {
+          "name": "Good matches",
+          "weight": 5,
+          "scope": "both",
+          "keywords": ["remote"]
+        },
+        {
+          "name": "POS systems",
+          "weight": 5,
+          "scope": "both",
+          "keywords": ["point of sale"]
+        }
+      ],
+      "dealbreaker_groups": [
+        {
+          "name": "Seniority",
+          "weight": -40,
+          "scope": "title",
+          "keywords": ["senior", "principal"]
+        },
+        {
+          "name": "Experience threshold",
+          "weight": -40,
+          "scope": "both",
+          "keywords": ["5+ years"]
+        },
+        {
+          "name": "Clearance & authorization",
+          "weight": -40,
+          "scope": "both",
+          "keywords": ["u.s. citizenship", "ts/sci"]
+        },
+        {
+          "name": "Off-target roles",
+          "weight": -40,
+          "scope": "both",
+          "keywords": ["people ops", "operations research"]
+        },
+        {
+          "name": "Internship & graduate",
+          "weight": -40,
+          "scope": "both",
+          "keywords": ["internship"]
+        },
+        {
+          "name": "Language & admin",
+          "weight": -40,
+          "scope": "both",
+          "keywords": ["m/w/d"]
+        },
+        {
+          "name": "Degree (soft)",
+          "weight": -10,
+          "scope": "both",
+          "red_flag": false,
+          "keywords": ["bachelor"]
+        }
+      ]
+    },
+    {
+      "id": "local-wide",
+      "name": "Local wide",
+      "scope": "local",
+      "tier": "wide",
+      "groups": [
+        {
+          "name": "Role-type",
+          "weight": 8,
+          "scope": "title",
+          "keywords": ["intern", "software engineer"]
+        },
+        {
+          "name": "Teaching & training",
+          "weight": 8,
+          "scope": "title",
+          "keywords": ["teacher"]
+        },
+        {
+          "name": "Core skills",
+          "weight": 2,
+          "scope": "both",
+          "keywords": ["react", "typescript", "javascript", "sql", "llm"]
+        },
+        {
+          "name": "Good matches",
+          "weight": 5,
+          "scope": "both",
+          "keywords": ["remote"]
+        }
+      ],
+      "dealbreaker_groups": [
+        {
+          "name": "Seniority",
+          "weight": -40,
+          "scope": "title",
+          "keywords": ["senior", "principal"]
+        },
+        {
+          "name": "Experience threshold",
+          "weight": -40,
+          "scope": "both",
+          "keywords": ["5+ years"]
+        },
+        {
+          "name": "Clearance & authorization",
+          "weight": -40,
+          "scope": "both",
+          "keywords": ["u.s. citizenship", "ts/sci"]
+        },
+        {
+          "name": "Off-target roles",
+          "weight": -40,
+          "scope": "both",
+          "keywords": ["people ops", "operations research"]
+        },
+        {
+          "name": "Internship & graduate",
+          "weight": -40,
+          "scope": "both",
+          "keywords": ["internship"]
+        },
+        {
+          "name": "Language & admin",
+          "weight": -40,
+          "scope": "both",
+          "keywords": ["m/w/d"]
+        },
+        {
+          "name": "Degree (soft)",
+          "weight": -10,
+          "scope": "both",
+          "red_flag": false,
+          "keywords": ["bachelor"]
+        }
+      ]
+    }
+  ]
+}

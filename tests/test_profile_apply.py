@@ -179,6 +179,8 @@ class ProfileApplyTests(unittest.TestCase):
     def test_apply_writes_only_the_selected_scope(self):
         import run
 
+        db.set_active_profile_id('global', 'global-core')
+        db.set_active_profile_id('local', 'local-core')
         handler = self._apply(run, {
             'profile': {
                 'core_skills': ['zzz-skill'],
@@ -204,10 +206,15 @@ class ProfileApplyTests(unittest.TestCase):
         self.assertNotIn('zzz-hide', global_rows)
         self.assertEqual(db.get_scoring_profile()['core_weight'], 9)
         self.assertNotIn('core_skills', db.get_scoring_profile())
+        # CV apply targets the selected scopes only, so only Local returns to Custom.
+        self.assertEqual(db.get_active_profile_id('local'), 'custom')
+        self.assertEqual(db.get_active_profile_id('global'), 'global-core')
 
     def test_apply_writes_both_scopes_when_requested(self):
         import run
 
+        db.set_active_profile_id('global', 'global-core')
+        db.set_active_profile_id('local', 'local-core')
         handler = self._apply(run, {
             'profile': {'core_skills': ['zzz-both'], 'core_weight': 7},
             'focus': ['zzz-both'],
@@ -219,6 +226,7 @@ class ProfileApplyTests(unittest.TestCase):
         for scope in ('global', 'local'):
             values = {row['value'] for row in db.get_keyword_rows(scope)}
             self.assertIn('zzz-both', values)
+            self.assertEqual(db.get_active_profile_id(scope), 'custom')
 
     def test_replace_mode_clears_only_the_target_scope(self):
         import run
@@ -289,6 +297,8 @@ class WeightSaveTests(unittest.TestCase):
         db.add_keyword('focus', 'react', 'core_skills')
         keywords_before = [row['value'] for row in db.get_keyword_rows('global')]
         db.save_scoring_profile({'core_skills': ['haskell'], 'core_weight': 4})
+        db.set_active_profile_id('global', 'global-core')
+        db.set_active_profile_id('local', 'local-core')
         handler = self._handler(run, {'weights': {'core_weight': 12, 'dealbreaker_weight': -45}})
 
         with mock.patch.object(run, '_build_dashboard'), \
@@ -305,6 +315,8 @@ class WeightSaveTests(unittest.TestCase):
             [row['value'] for row in db.get_keyword_rows('global')],
             keywords_before,
         )
+        # Saving weights edits the Custom workspace, so both selectors reset.
+        self.assertEqual(db.get_active_profiles(), {'global': 'custom', 'local': 'custom'})
 
     def test_invalid_weight_payload_is_rejected(self):
         import run
@@ -376,6 +388,8 @@ class WorkspaceEndpointTests(unittest.TestCase):
                 'local': [{'value': 'zzz-l', 'weight_group': 'core_skills', 'type': 'focus'}],
             },
         })
+        db.set_active_profile_id('global', 'global-core')
+        db.set_active_profile_id('local', 'local-core')
         with mock.patch.object(run, '_load_scoring_profile'), \
                 mock.patch.object(run, '_build_dashboard'):
             run.DashboardHandler.do_POST(handler)
@@ -390,6 +404,8 @@ class WorkspaceEndpointTests(unittest.TestCase):
             ['zzz-l'],
         )
         self.assertEqual(db.get_scoring_profile()['core_weight'], 6)
+        # The workspace editor owns both Custom lists.
+        self.assertEqual(db.get_active_profiles(), {'global': 'custom', 'local': 'custom'})
 
 
 if __name__ == '__main__':

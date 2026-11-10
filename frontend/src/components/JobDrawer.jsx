@@ -79,7 +79,15 @@ export default function JobDrawer({ job, onClose, onApplied, onDismiss }) {
                 {redFlags.length ? ` · ${redFlags.length} gap${redFlags.length === 1 ? '' : 's'}` : ''}
               </p>
             </div>
-            <ScoreRing score={job.score} size="lg" />
+            <div className="flex flex-col items-center gap-1.5">
+              <ScoreRing score={job.score} size="lg" />
+              <span
+                className="max-w-[120px] truncate text-center text-[8px] font-semibold uppercase tracking-[0.12em] text-slate-600"
+                title={job.profileName || 'Custom (workspace)'}
+              >
+                {job.profileName || 'Custom (workspace)'}
+              </span>
+            </div>
           </div>
 
           <section className="px-5 py-5 sm:px-6">

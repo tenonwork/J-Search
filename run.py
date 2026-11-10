@@ -17,6 +17,7 @@ import sys
 import threading
 import time
 import webbrowser
+from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse, parse_qs
 
@@ -28,13 +29,13 @@ from fetchers.fetch_career_sites import (
 from fetchers.fetch_rss_jobs import get_rss_remote_jobs, without_global_noise
 from app.job_dashboard import (
     build_dashboard, get_scoring_config, score_job, _is_blocked, _matches_skill,
-    job_key, passes_filters, merge_weight_overrides,
+    job_key, job_text, passes_filters, merge_weight_overrides,
     profile_from_config, weights_view, WEIGHT_FIELDS,
 )
 from app.applied_page import build_decisions_page
 from app.env import load_dotenv
 from app.paths import DASHBOARD_PATH, DASHBOARD_STATIC_DIR
-from app import cv_import, cv_profile, db, export_results, llm_client
+from app import cv_import, cv_profile, db, export_results, llm_client, tier_profiles
 
 # A server started with redirected stdin would otherwise block-buffer the
 # "Retrieved" lines from the background scrape until the process exits.
@@ -56,6 +57,10 @@ _pipeline_running = False
 _global_jobs = []
 _local_jobs = []
 _scoring_profile = None
+_profile_loaded = False
+_v2_profiles = []
+_v2_profile_map = {}
+_v2_profiles_error = None
 
 # Short-lived server-side previews for the Local Sources review gate.
 _scan_cache = {}
@@ -112,16 +117,102 @@ def _fetch_local_jobs():
 
 
 def _load_scoring_profile():
-    global _scoring_profile
+    global _scoring_profile, _profile_loaded
     try:
         _scoring_profile = db.get_scoring_profile()
     except Exception as e:
         print('[DB] Could not load scoring profile:', e)
         _scoring_profile = None
+    finally:
+        _profile_loaded = True
+
+
+def _ensure_scoring_profile():
+    """Load the saved workspace on first use, not at import time.
+
+    Tests import this module without a temporary database; doing DB work at
+    import time would touch the live file.
+    """
+    if not _profile_loaded:
+        _load_scoring_profile()
+
+
+def _reload_tier_profiles(path=None):
+    """Load the read-only v2 profiles, keeping the old catalog on failure."""
+    global _v2_profiles, _v2_profile_map, _v2_profiles_error
+    try:
+        profiles = tier_profiles.load_v2_profiles(path)
+    except FileNotFoundError:
+        _v2_profiles = []
+        _v2_profile_map = {}
+        _v2_profiles_error = 'not found'
+        return False
+    except Exception as exc:
+        _v2_profiles_error = str(exc)
+        print('[Profiles] Could not load v2 tier profiles:', exc)
+        return False
+
+    source = tier_profiles.TIER_V2_PATH if path is None else path
+    _v2_profiles = profiles
+    _v2_profile_map = {profile['id']: profile for profile in profiles}
+    _v2_profiles_error = None
+    print(f'[Profiles] Loaded {len(profiles)} v2 tier profiles -> {source}')
+    return True
+
+
+def _profile_catalog(scope):
+    """Read-only selectors for one scope; Custom is always available."""
+    catalog = [{
+        'id': 'custom',
+        'name': 'Custom (workspace)',
+        'scope': scope,
+        'kind': 'custom',
+    }]
+    for profile in _v2_profiles:
+        if profile.get('scope') != scope:
+            continue
+        catalog.append({
+            'id': profile['id'],
+            'name': profile['name'],
+            'scope': profile['scope'],
+            'tier': profile.get('tier') or '',
+            'kind': 'tier',
+        })
+    return catalog
+
+
+def _active_profile_entry(scope):
+    """The selector actually in force, falling back to Custom if stale."""
+    profile_id = db.get_active_profile_id(scope)
+    profile = _v2_profile_map.get(profile_id)
+    if profile and profile.get('scope') == scope:
+        return {
+            'id': profile['id'],
+            'name': profile['name'],
+            'scope': scope,
+            'kind': 'tier',
+        }
+    return {
+        'id': 'custom',
+        'name': 'Custom (workspace)',
+        'scope': scope,
+        'kind': 'custom',
+    }
+
+
+def _active_profile_id(scope):
+    return _active_profile_entry(scope)['id']
+
+
+def _set_custom_profile(scopes):
+    for scope in scopes:
+        if scope in db.KEYWORD_SCOPES:
+            db.set_active_profile_id(scope, 'custom')
 
 
 def _profile_for_scope(scope):
     """Shared weights plus the enabled keyword lists for one source."""
+    _ensure_scoring_profile()
     profile = dict(_scoring_profile or {})
     try:
         profile.update(db.get_scoring_lists(scope))
@@ -130,11 +221,24 @@ def _profile_for_scope(scope):
     return profile
 
 
+def _custom_config_for(scope, preset="balanced"):
+    """The editable workspace config, ignoring any read-only active tier."""
+    config = get_scoring_config(preset, _profile_for_scope(scope))
+    config['profile_id'] = 'custom'
+    config['profile_name'] = 'Custom (workspace)'
+    return config
+
+
 def _config_for(scope, preset="balanced"):
-    return get_scoring_config(preset, _profile_for_scope(scope))
+    entry = _active_profile_entry(scope)
+    if entry['id'] != 'custom':
+        return tier_profiles.v2_config_from_profile(
+            _v2_profile_map[entry['id']], preset
+        )
+    return _custom_config_for(scope, preset)
 
 
-_load_scoring_profile()
+_reload_tier_profiles()
 
 
 def _prompt_for_missing_api_key():
@@ -169,9 +273,10 @@ def _prompt_for_missing_api_key():
         print('[LLM] No key entered. CV analysis will be unavailable until configured.')
 
 
-def _score_for_storage(jobs, scope='global'):
-    """Attach score/matches/redFlags so the DB stores meaningful values."""
+def _score_for_storage(jobs, scope='global', batch_id=None, profile_id=None):
+    """Attach score/matches/redFlags and fetch-time metadata for storage."""
     config = _config_for(scope)
+    profile_id = profile_id or config.get('profile_id') or 'custom'
     scored = []
     for job in jobs:
         score, goods, bads = score_job(job, config)
@@ -179,6 +284,8 @@ def _score_for_storage(jobs, scope='global'):
         enriched['score'] = score
         enriched['matches'] = goods
         enriched['redFlags'] = bads
+        enriched['batch_id'] = batch_id
+        enriched['fetched_under_profile'] = profile_id
         scored.append(enriched)
     return scored
 
@@ -230,6 +337,13 @@ def _decision_counts():
 
 def _build_dashboard():
     counts = _decision_counts()
+    try:
+        catalog = {scope: _profile_catalog(scope) for scope in db.KEYWORD_SCOPES}
+        active = {scope: _active_profile_entry(scope) for scope in db.KEYWORD_SCOPES}
+        batches = db.get_latest_batches()
+    except Exception as exc:
+        print('[Profiles] Could not build selector metadata:', exc)
+        catalog, active, batches = {}, {}, {}
     with _dashboard_lock:
         build_dashboard(
             remote_jobs=_global_jobs,
@@ -241,15 +355,25 @@ def _build_dashboard():
             exclude_keys=_decision_keys(),
             applied_count=counts['applied_count'],
             dismissed_count=counts['dismissed_count'],
+            profile_catalog=catalog,
+            active_profiles=active,
+            latest_batches=batches,
         )
 
 
 def _api_jobs():
-    """Scored jobs for the JSON endpoint, minus applied/hidden postings."""
+    """Scored jobs for the JSON endpoint, minus applied/hidden postings.
+
+    Scores are recomputed here under each scope's active profile. Nothing is
+    written back to the jobs table; this is the read-time re-score.
+    """
     exclude = _decision_keys()
+    scored_at = datetime.now(timezone.utc).replace(microsecond=0).isoformat()
     all_jobs = []
     for source, jobs in (('global', _global_jobs), ('local', _local_jobs)):
         config = _config_for(source)
+        profile_id = config.get('profile_id') or 'custom'
+        profile_name = config.get('profile_name') or 'Custom (workspace)'
         for job in jobs:
             url = job.get('url', '')
             if _is_blocked(url):
@@ -271,6 +395,11 @@ def _api_jobs():
                 "redFlags": bads,
                 "source": source,
                 "teaser": bool(job.get('teaser')),
+                "profile_id": profile_id,
+                "profileName": profile_name,
+                "batch_id": job.get('batch_id'),
+                "fetched_under_profile": job.get('fetched_under_profile'),
+                "scored_at": scored_at,
             })
     return all_jobs
 
@@ -345,7 +474,7 @@ def _impact(profile, exclude, focus, strictness='balanced', scope='global',
             return passes_filters(item, config, strictness, excludes)
 
         def focused(job, keywords):
-            text = ((job.get('title') or '') + ' ' + (job.get('desc') or '')).lower()
+            text = job_text(job)
             return any(_matches_skill(text, keyword) for keyword in keywords)
 
         source_before = sum(
@@ -381,6 +510,24 @@ def _impact(profile, exclude, focus, strictness='balanced', scope='global',
     }
 
 
+def _profiles_payload():
+    """Selector catalog, active choices and the latest batch per scope."""
+    return {
+        'active': {
+            scope: _active_profile_entry(scope) for scope in db.KEYWORD_SCOPES
+        },
+        'profiles': {
+            scope: _profile_catalog(scope) for scope in db.KEYWORD_SCOPES
+        },
+        'latest_batches': db.get_latest_batches(),
+        'v2': {
+            'loaded': bool(_v2_profiles),
+            'count': len(_v2_profiles),
+            'error': _v2_profiles_error,
+        },
+    }
+
+
 def _api_profile():
     return {
         'profile': profile_from_config(_config_for('global')),
@@ -392,16 +539,23 @@ def _api_profile():
         'candidate': db.get_candidate_profile(),
         'reason_counts': db.get_decision_reason_counts(),
         'llm': llm_client.public_config(),
+        'active_profiles': {
+            scope: _active_profile_entry(scope) for scope in db.KEYWORD_SCOPES
+        },
     }
 
 
 def _weights_payload(scope='global'):
-    """Current score weights plus the keyword lists they apply to."""
+    """Current editable weights plus the keyword lists they apply to."""
     scope = scope if scope in db.KEYWORD_SCOPES else 'global'
-    payload = weights_view(_config_for(scope), _scoring_profile)
+    _ensure_scoring_profile()
+    # The weights form always edits the Custom workspace, even while a
+    # read-only tier profile is active.
+    payload = weights_view(_custom_config_for(scope), _scoring_profile)
     payload['focus'] = _enabled_keywords('focus', scope)
     payload['exclude'] = _enabled_keywords('exclude', scope)
     payload['scope'] = scope
+    payload['active_profile'] = _active_profile_entry(scope)
     payload['saved'] = bool(_scoring_profile) and any(
         key in _scoring_profile for key in WEIGHT_FIELDS
     )
@@ -410,7 +564,8 @@ def _weights_payload(scope='global'):
 
 def _workspace_payload():
     """Everything the unified keyword/weight modal needs in one payload."""
-    view = weights_view(_config_for('global'), _scoring_profile)
+    _ensure_scoring_profile()
+    view = weights_view(_custom_config_for('global'), _scoring_profile)
     groups = [
         {
             'key': group['key'],
@@ -440,6 +595,17 @@ def _workspace_payload():
     }
 
 
+def _store_batch(jobs, source):
+    """Score, store and stamp one run's jobs with a fresh batch id."""
+    batch_id = db.new_batch_id()
+    config = _config_for(source)
+    profile_id = config.get('profile_id') or 'custom'
+    scored = _score_for_storage(jobs, source, batch_id, profile_id)
+    db.save_jobs(scored, source, batch_id=batch_id, profile_id=profile_id)
+    db.set_latest_batch(source, batch_id)
+    return scored
+
+
 def run_pipeline_global():
     global _pipeline_running, _global_jobs
     _pipeline_running = True
@@ -455,10 +621,10 @@ def run_pipeline_global():
         all_remote = without_global_noise(_deduplicate_jobs(all_remote_combined))
         _global_jobs = all_remote
         try:
-            db.save_jobs(_score_for_storage(_global_jobs, 'global'), 'global')
+            _global_jobs = _store_batch(all_remote, 'global')
             db.delete_jobs_not_in('global', [job.get('url') for job in _global_jobs])
-        except Exception:
-            pass
+        except Exception as exc:
+            print('[DB] Could not store the Global batch:', exc)
 
         print()
         print(f"  Global jobs fetched : {len(_global_jobs)} (unique)")
@@ -481,9 +647,9 @@ def run_pipeline_local():
         all_local = _deduplicate_jobs(local_leads)
         _local_jobs = all_local
         try:
-            db.save_jobs(_score_for_storage(_local_jobs, 'local'), 'local')
-        except Exception:
-            pass
+            _local_jobs = _store_batch(all_local, 'local')
+        except Exception as exc:
+            print('[DB] Could not store the Local batch:', exc)
 
         print()
         print(f"  Local jobs fetched : {len(_local_jobs)} (unique)")
@@ -512,11 +678,11 @@ def run_pipeline_all():
         _global_jobs = all_remote
         _local_jobs = all_local
         try:
-            db.save_jobs(_score_for_storage(_global_jobs, 'global'), 'global')
+            _global_jobs = _store_batch(all_remote, 'global')
             db.delete_jobs_not_in('global', [job.get('url') for job in _global_jobs])
-            db.save_jobs(_score_for_storage(_local_jobs, 'local'), 'local')
-        except Exception:
-            pass
+            _local_jobs = _store_batch(all_local, 'local')
+        except Exception as exc:
+            print('[DB] Could not store the scrape batch:', exc)
 
         print()
         print(f"  Global jobs fetched : {len(_global_jobs)} (unique)")
@@ -814,6 +980,8 @@ class DashboardHandler(BaseHTTPRequestHandler):
             })
             return
 
+        # CV import always targets the Custom workspace, so make that visible.
+        _set_custom_profile(scopes)
         _load_scoring_profile()
         _build_dashboard()
         self._respond_json(200, {
@@ -829,6 +997,9 @@ class DashboardHandler(BaseHTTPRequestHandler):
     def _handle_profile_reset(self):
         db.delete_setting('scoring_profile')
         _load_scoring_profile()
+        # Reset affects only the editable workspace, so both scopes must show
+        # the workspace they were just reset onto.
+        _set_custom_profile(db.KEYWORD_SCOPES)
         _build_dashboard()
         self._respond_json(200, {'status': 'ok', 'reload': True})
 
@@ -846,9 +1017,53 @@ class DashboardHandler(BaseHTTPRequestHandler):
             return
 
         _load_scoring_profile()
+        # Saved weights belong to the Custom workspace; a tier profile would
+        # ignore them, so switching makes the edit visible.
+        _set_custom_profile(db.KEYWORD_SCOPES)
         _build_dashboard()
         payload = _weights_payload()
         payload['status'] = 'ok'
+        self._respond_json(200, payload)
+
+    def _handle_set_active_profile(self):
+        """Select the read-only tier profile or the Custom workspace."""
+        data = self._read_json()
+        scope = data.get('scope')
+        profile_id = data.get('profile_id')
+        if scope not in db.KEYWORD_SCOPES:
+            self._respond_json(400, {'error': 'scope must be global or local'})
+            return
+        if not isinstance(profile_id, str) or not profile_id.strip():
+            self._respond_json(400, {'error': 'profile_id is required'})
+            return
+        profile_id = profile_id.strip()[:80]
+
+        if profile_id != 'custom':
+            profile = _v2_profile_map.get(profile_id)
+            if not profile or profile.get('scope') != scope:
+                self._respond_json(400, {
+                    'error': 'Unknown profile for this scope.',
+                })
+                return
+        if not db.set_active_profile_id(scope, profile_id):
+            self._respond_json(500, {'error': 'Could not save the active profile.'})
+            return
+
+        _build_dashboard()
+        payload = _profiles_payload()
+        payload['status'] = 'ok'
+        self._respond_json(200, payload)
+
+    def _handle_profiles_reload(self):
+        """Re-read the v2 file without restarting the server."""
+        ok = _reload_tier_profiles()
+        _build_dashboard()
+        payload = _profiles_payload()
+        payload['status'] = 'ok' if ok else 'error'
+        if not ok:
+            payload['error'] = _v2_profiles_error or 'Could not load v2 tier profiles.'
+            self._respond_json(500, payload)
+            return
         self._respond_json(200, payload)
 
     def _handle_local_sites_scan(self):
@@ -930,11 +1145,12 @@ class DashboardHandler(BaseHTTPRequestHandler):
 
         if jobs:
             _load_jobs_from_db()
-            _local_jobs = _deduplicate_jobs((_local_jobs or []) + jobs)
             try:
-                db.save_jobs(_score_for_storage(jobs, 'local'), 'local')
-            except Exception:
-                pass
+                stored = _store_batch(jobs, 'local')
+            except Exception as exc:
+                print('[DB] Could not store the imported Local batch:', exc)
+                stored = jobs
+            _local_jobs = _deduplicate_jobs((_local_jobs or []) + stored)
             _build_dashboard()
 
         self._respond_json(200, {
@@ -1019,6 +1235,8 @@ class DashboardHandler(BaseHTTPRequestHandler):
             self._respond(200, body, 'application/json')
         elif path == '/api/profile':
             self._respond_json(200, _api_profile())
+        elif path == '/api/profiles':
+            self._respond_json(200, _profiles_payload())
         elif path == '/api/weights':
             scope = parse_qs(urlparse(self.path).query).get('scope', ['global'])[0]
             self._respond_json(200, _weights_payload(scope))
@@ -1096,6 +1314,9 @@ class DashboardHandler(BaseHTTPRequestHandler):
                     'error': 'Could not save: add at least one weight and valid keywords.',
                 })
                 return
+            # The workspace editor always writes the Custom lists for both
+            # scopes, so both selectors must show what was just saved.
+            _set_custom_profile(db.KEYWORD_SCOPES)
             _load_scoring_profile()
             _build_dashboard()
             payload = _workspace_payload()
@@ -1140,6 +1361,10 @@ class DashboardHandler(BaseHTTPRequestHandler):
             self._handle_profile_apply()
         elif path == '/api/profile/reset':
             self._handle_profile_reset()
+        elif path == '/api/profile/active':
+            self._handle_set_active_profile()
+        elif path == '/api/profiles/reload':
+            self._handle_profiles_reload()
         elif path == '/api/weights':
             self._handle_weights_save()
         elif path == '/api/local-sites/scan':

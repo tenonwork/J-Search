@@ -1,5 +1,6 @@
 import sqlite3
 import json
+import secrets
 from datetime import datetime, timezone
 from urllib.parse import urlparse, urlunparse
 
@@ -31,6 +32,9 @@ DISCOVERY_QUERIES_SETTING = "discovery_queries"
 MAX_DISCOVERY_QUERIES = 10
 MAX_DISCOVERY_QUERY_LENGTH = 120
 
+ACTIVE_PROFILE_SETTING = "active_profile"
+LATEST_BATCH_SETTING = "latest_batch"
+
 DEFAULT_LOCAL_SITES = (
     {
         "url": "https://www.co-opbank.co.ke/career_tax/co-op-bank/",
@@ -45,6 +49,59 @@ def get_conn():
     conn = sqlite3.connect(DB_PATH)
     conn.row_factory = sqlite3.Row
     return conn
+
+
+def _table_columns(path, table):
+    """Existing table columns, or None when the table does not exist."""
+    if not path.exists():
+        return None
+    try:
+        conn = sqlite3.connect(path)
+        try:
+            exists = conn.execute(
+                "SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", (table,)
+            ).fetchone()
+            if not exists:
+                return None
+            return {
+                row[1]
+                for row in conn.execute(f'PRAGMA table_info({table})').fetchall()
+            }
+        finally:
+            conn.close()
+    except sqlite3.DatabaseError:
+        return None
+
+
+def _backup_before_migration(migrations):
+    """Copy the live database before additive column changes.
+
+    ``migrations`` is a sequence of ``(existing_columns, new_columns)`` pairs.
+    A ``None`` existing set means the table does not exist yet, so there is
+    nothing to back up for it. Only called when at least one existing table is
+    missing a new column. Uses SQLite's backup API so the copy is consistent.
+    """
+    missing = any(
+        existing is not None and (set(new_columns) - set(existing))
+        for existing, new_columns in migrations
+    )
+    if not missing:
+        return None
+    stamp = datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%S')
+    backup_path = DB_PATH.with_name(f'{DB_PATH.name}.bak-{stamp}')
+    if backup_path.exists():
+        backup_path = DB_PATH.with_name(
+            f'{DB_PATH.name}.bak-{stamp}-{secrets.token_hex(2)}'
+        )
+    source = sqlite3.connect(DB_PATH)
+    target = sqlite3.connect(backup_path)
+    try:
+        source.backup(target)
+    finally:
+        target.close()
+        source.close()
+    print(f'[DB] Backup before schema migration -> {backup_path}')
+    return backup_path
 
 
 def normalize_keyword_value(value):
@@ -328,6 +385,16 @@ def _ensure_keyword_workspace(c):
 
 
 def init_db():
+    new_job_columns = ('batch_id', 'fetched_under_profile')
+    new_decision_columns = ('profile_name',)
+    existing_job_columns = _table_columns(DB_PATH, 'jobs')
+    existing_decision_columns = _table_columns(DB_PATH, 'decisions')
+    if existing_job_columns is not None or existing_decision_columns is not None:
+        _backup_before_migration((
+            (existing_job_columns, new_job_columns),
+            (existing_decision_columns, new_decision_columns),
+        ))
+
     conn = get_conn()
     c = conn.cursor()
     c.execute('''CREATE TABLE IF NOT EXISTS settings(
@@ -349,7 +416,9 @@ def init_db():
         score INTEGER,
         matches TEXT,
         redflags TEXT,
-        fetched_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        fetched_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        batch_id TEXT,
+        fetched_under_profile TEXT
     )''')
     c.execute('''CREATE TABLE IF NOT EXISTS decisions(
         job_key TEXT PRIMARY KEY,
@@ -362,6 +431,7 @@ def init_db():
         url TEXT NOT NULL DEFAULT '',
         source TEXT NOT NULL DEFAULT '',
         score INTEGER NOT NULL DEFAULT 0,
+        profile_name TEXT NOT NULL DEFAULT '',
         applied_at TEXT,
         created_at TEXT NOT NULL DEFAULT '',
         updated_at TEXT NOT NULL DEFAULT ''
@@ -370,6 +440,13 @@ def init_db():
     job_columns = {row['name'] for row in c.execute('PRAGMA table_info(jobs)').fetchall()}
     if 'teaser' not in job_columns:
         c.execute('ALTER TABLE jobs ADD COLUMN teaser INTEGER NOT NULL DEFAULT 0')
+    if 'batch_id' not in job_columns:
+        c.execute('ALTER TABLE jobs ADD COLUMN batch_id TEXT')
+    if 'fetched_under_profile' not in job_columns:
+        c.execute('ALTER TABLE jobs ADD COLUMN fetched_under_profile TEXT')
+    decision_columns = {row['name'] for row in c.execute('PRAGMA table_info(decisions)').fetchall()}
+    if 'profile_name' not in decision_columns:
+        c.execute("ALTER TABLE decisions ADD COLUMN profile_name TEXT NOT NULL DEFAULT ''")
     conn.commit()
     conn.close()
 
@@ -659,6 +736,59 @@ def save_scoring_profile(profile):
     return set_setting('scoring_profile', weights)
 
 
+def _active_profile_map():
+    value = get_setting(ACTIVE_PROFILE_SETTING, {})
+    return value if isinstance(value, dict) else {}
+
+
+def get_active_profile_id(scope='global'):
+    """Active selector for one scope. Defaults to the Custom workspace."""
+    scope = scope if scope in KEYWORD_SCOPES else 'global'
+    value = _active_profile_map().get(scope)
+    if isinstance(value, str) and value:
+        return value[:80]
+    return 'custom'
+
+
+def set_active_profile_id(scope, profile_id):
+    if scope not in KEYWORD_SCOPES:
+        return False
+    if not isinstance(profile_id, str) or not profile_id.strip():
+        return False
+    active = _active_profile_map()
+    active[scope] = profile_id.strip()[:80]
+    return set_setting(ACTIVE_PROFILE_SETTING, active)
+
+
+def get_active_profiles():
+    return {scope: get_active_profile_id(scope) for scope in KEYWORD_SCOPES}
+
+
+def new_batch_id():
+    """A sortable, per-run id: UTC timestamp plus a short random suffix."""
+    stamp = datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%S')
+    return f'{stamp}-{secrets.token_hex(3)}'
+
+
+def get_latest_batches():
+    value = get_setting(LATEST_BATCH_SETTING, {})
+    if not isinstance(value, dict):
+        return {}
+    return {
+        scope: value[scope]
+        for scope in KEYWORD_SCOPES
+        if isinstance(value.get(scope), str) and value[scope]
+    }
+
+
+def set_latest_batch(source, batch_id):
+    if source not in KEYWORD_SCOPES or not isinstance(batch_id, str) or not batch_id:
+        return False
+    batches = get_latest_batches()
+    batches[source] = batch_id
+    return set_setting(LATEST_BATCH_SETTING, batches)
+
+
 def get_candidate_profile():
     candidate = get_setting('candidate_profile')
     return candidate if isinstance(candidate, dict) else None
@@ -931,18 +1061,29 @@ def delete_jobs_not_in(source, urls):
     return removed
 
 
-def save_jobs(jobs, source):
+def save_jobs(jobs, source, batch_id=None, profile_id=None):
+    """Store fetched roles.
+
+    ``INSERT OR REPLACE`` keeps the URL unique and re-stamps the current
+    batch/profile metadata on every row a run returned, which is exactly the
+    batch_id definition: the most recent run that returned the job. Rows from
+    older Local runs that were not returned keep their original values.
+    """
     init_db()
     conn = get_conn()
     c = conn.cursor()
     for job in jobs:
         try:
-            c.execute('''INSERT OR REPLACE INTO jobs(title, company, location, url, description, source, score, matches, redflags, teaser)
-                VALUES(?,?,?,?,?,?,?,?,?,?)''',
+            c.execute('''INSERT OR REPLACE INTO jobs(
+                    title, company, location, url, description, source, score,
+                    matches, redflags, teaser, batch_id, fetched_under_profile)
+                VALUES(?,?,?,?,?,?,?,?,?,?,?,?)''',
                 (job.get('title'), job.get('company'), job.get('location'), job.get('url'),
                  job.get('desc'), source, job.get('score', 0),
                  json.dumps(job.get('matches', [])), json.dumps(job.get('redFlags', [])),
-                 1 if job.get('teaser') else 0))
+                 1 if job.get('teaser') else 0,
+                 job.get('batch_id') or batch_id,
+                 job.get('fetched_under_profile') or profile_id))
         except Exception:
             pass
     conn.commit()
@@ -973,6 +1114,12 @@ def get_jobs(source=None):
             'matches': json.loads(r['matches'] or '[]'),
             'redFlags': json.loads(r['redflags'] or '[]'),
             'teaser': bool(r['teaser']) if 'teaser' in r.keys() else False,
+            'batch_id': r['batch_id'] if 'batch_id' in r.keys() else None,
+            'fetched_under_profile': (
+                r['fetched_under_profile']
+                if 'fetched_under_profile' in r.keys() else None
+            ),
+            'fetched_at': r['fetched_at'] if 'fetched_at' in r.keys() else None,
         })
     return result
 
@@ -1000,6 +1147,7 @@ def _decision_row(r):
         'url': r['url'] or '',
         'source': r['source'] or '',
         'score': r['score'] if r['score'] is not None else 0,
+        'profile_name': (r['profile_name'] or '') if 'profile_name' in r.keys() else '',
         'applied_at': r['applied_at'] or '',
         'created_at': r['created_at'] or '',
         'updated_at': r['updated_at'] or '',
@@ -1044,10 +1192,14 @@ def set_decision(job_key, status, reason='', note='', snapshot=None):
         except (TypeError, ValueError):
             score = 0
 
+        profile_name = text(
+            snapshot.get('profileName') or snapshot.get('profile_name'), 80
+        )
+
         c.execute('''INSERT INTO decisions(
                 job_key, status, reason, note, title, company, location, url, source,
-                score, applied_at, created_at, updated_at)
-            VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)
+                score, profile_name, applied_at, created_at, updated_at)
+            VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)
             ON CONFLICT(job_key) DO UPDATE SET
                 status=excluded.status,
                 reason=excluded.reason,
@@ -1058,12 +1210,14 @@ def set_decision(job_key, status, reason='', note='', snapshot=None):
                 url=excluded.url,
                 source=excluded.source,
                 score=excluded.score,
+                profile_name=excluded.profile_name,
                 applied_at=excluded.applied_at,
                 updated_at=excluded.updated_at''',
             (job_key, status, text(reason, 200), text(note, 1000),
              text(snapshot.get('title'), 300), text(snapshot.get('company'), 300),
              text(snapshot.get('location'), 300), text(snapshot.get('url'), 1000),
-             text(snapshot.get('source'), 50), score, applied_at, created_at, now))
+             text(snapshot.get('source'), 50), score, profile_name, applied_at,
+             created_at, now))
         conn.commit()
         return True
     except Exception:

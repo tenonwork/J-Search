@@ -1,0 +1,173 @@
+{
+  "version": 1,
+  "notes": [
+    "Sanitised fixture for the v1 flat loader. It keeps only the terms the tests assert on; the personal jsearch-tier-profiles.json is not required."
+  ],
+  "regression_checks": [
+    {
+      "profile": "global-core",
+      "must_surface": "Focused | Software Engineer (f/m/d)",
+      "min_score": 35
+    },
+    {
+      "profile": "global-core",
+      "must_not_surface": [
+        "Defense Unicorns | Forward Deployed Engineer (FDE) C-UAS",
+        "Taktile | People Ops Intern",
+        "Circuithub | Software Engineer, Operations Research"
+      ]
+    }
+  ],
+  "profiles": [
+    {
+      "id": "global-core",
+      "scope": "global",
+      "tier": "core",
+      "groups": [
+        {
+          "name": "AI & infrastructure",
+          "weight": 10,
+          "keywords": ["claude", "forward deployed"]
+        },
+        {
+          "name": "Core skills",
+          "weight": 4,
+          "keywords": ["react", "typescript", "javascript", "sql", "llm"]
+        },
+        {
+          "name": "Good matches",
+          "weight": 3,
+          "keywords": ["remote"]
+        }
+      ],
+      "dealbreakers": {
+        "weight": -40,
+        "keywords": [
+          "senior",
+          "u.s. citizenship",
+          "ts/sci",
+          "people ops",
+          "operations research"
+        ]
+      }
+    },
+    {
+      "id": "global-adjacent",
+      "scope": "global",
+      "tier": "adjacent",
+      "groups": [
+        {
+          "name": "Adjacent roles",
+          "weight": 8,
+          "keywords": ["it support"]
+        },
+        {
+          "name": "AI & infrastructure",
+          "weight": 5,
+          "keywords": ["claude", "forward deployed"]
+        },
+        {
+          "name": "Core skills",
+          "weight": 3,
+          "keywords": ["react", "typescript", "javascript", "sql", "llm"]
+        },
+        {
+          "name": "Good matches",
+          "weight": 3,
+          "keywords": ["remote"]
+        }
+      ],
+      "dealbreakers": {
+        "weight": -40,
+        "keywords": [
+          "senior",
+          "u.s. citizenship",
+          "ts/sci",
+          "people ops",
+          "operations research"
+        ]
+      }
+    },
+    {
+      "id": "local-core",
+      "scope": "local",
+      "tier": "core",
+      "groups": [
+        {
+          "name": "AI & infrastructure",
+          "weight": 10,
+          "keywords": ["claude", "forward deployed"]
+        },
+        {
+          "name": "Core skills",
+          "weight": 4,
+          "keywords": ["react", "typescript", "javascript", "sql", "llm"]
+        },
+        {
+          "name": "Good matches",
+          "weight": 5,
+          "keywords": ["remote", "nairobi"]
+        },
+        {
+          "name": "POS systems",
+          "weight": 5,
+          "keywords": ["point of sale"]
+        }
+      ],
+      "dealbreakers": {
+        "weight": -40,
+        "keywords": [
+          "senior",
+          "staff",
+          "qa engineer",
+          "u.s. citizenship",
+          "ts/sci",
+          "people ops",
+          "operations research"
+        ]
+      }
+    },
+    {
+      "id": "local-adjacent",
+      "scope": "local",
+      "tier": "adjacent",
+      "groups": [
+        {
+          "name": "Adjacent roles",
+          "weight": 8,
+          "keywords": ["it support"]
+        },
+        {
+          "name": "AI & infrastructure",
+          "weight": 5,
+          "keywords": ["claude", "forward deployed"]
+        },
+        {
+          "name": "Core skills",
+          "weight": 3,
+          "keywords": ["react", "typescript", "javascript", "sql", "llm"]
+        },
+        {
+          "name": "Good matches",
+          "weight": 5,
+          "keywords": ["remote"]
+        },
+        {
+          "name": "POS systems",
+          "weight": 5,
+          "keywords": ["point of sale"]
+        }
+      ],
+      "dealbreakers": {
+        "weight": -40,
+        "keywords": [
+          "senior",
+          "u.s. citizenship",
+          "ts/sci",
+          "people ops",
+          "operations research"
+        ]
+      }
+    }
+  ]
+}

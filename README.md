@@ -2,7 +2,7 @@
 
 A local-first job hunting tool: it scrapes global remote feeds and East African job boards, scores every posting against a configurable keyword model, stores results in SQLite, and serves a dashboard where you filter and sort the results live — no re-scraping required.
 
-You can tune keywords and the five shared weights in one workspace, with separate Global and Local sets, or import a CV (PDF, DOCX or pasted text) and let an optional local or hosted model propose the skills, highlight keywords, hide keywords and weights for you to review.
+You can tune keywords and the five shared weights in one workspace, with separate Global and Local sets, or select a read-only tier profile from `jsearch-tier-profiles.v2.json` per scope. You can also import a CV (PDF, DOCX or pasted text) and let an optional local or hosted model propose the skills, highlight keywords, hide keywords and weights for you to review.
 
 Instead of deploying blind "spray-and-pray" auto-apply bots that trigger platform bans and flood applicant tracking systems with noise, this system acts as a data gatekeeper. It pulls a deliberately oversized bundle of listings, then lets you narrow it down at your own discretion.
 
@@ -14,7 +14,7 @@ The pipeline is split into five decoupled layers:
 
 1. **Ingestion** — Parallel fetchers for global APIs/RSS and local Kenyan job boards. Each source fails independently, so one dead endpoint never empties the dashboard.
 2. **Normalisation & Deduplication** — Every source is mapped to one shape (`title`, `company`, `location`, `url`, `desc`), then deduplicated on a stable job key (host + path, query and `www.` stripped).
-3. **Calibration Engine** — Whole-word (`\b`) regex scoring with weighted keyword groups and a configurable dealbreaker penalty.
+3. **Calibration Engine** — ASCII-boundary keyword scoring with weighted groups, optional title/body scopes, and a configurable dealbreaker penalty.
 4. **Decision Filter** — Jobs marked as applied for or dismissed are excluded from the triage list. Raw postings stay in SQLite, so restoring a decision does not require a re-scrape.
 5. **Presentation** — A React single-page dashboard served over a local HTTP server. Scoring runs server-side; filtering, strictness and sorting run in the browser, so toggling a control changes the result count instantly.
 
@@ -48,16 +48,32 @@ The pipeline is split into five decoupled layers:
 | Global | Remote OK | Public JSON API | `dev` and `ai` tags, full descriptions. US, UK, and LATAM-only roles are dropped |
 | Global | We Work Remotely | RSS feed | Programming category only. No region filter. Short summaries are teasers and scored from the title |
 | Global | Jobspresso, EU Remote | RSS feeds | Fragile bonus sources. Short summaries are teasers. EU Remote blog posts are dropped |
-| Local | BrighterMonday | HTML scraping | Software/Data, IT and Engineering categories |
-| Local | JobsInKenya | HTML scraping | Filtered to tech-relevant titles |
-| Local | DuckDuckGo HTML | Search scraping | Optional extra; frequently returns bot-challenge pages |
-| Local | Company career pages | HTML scraping | User-managed watchlist; short links resolved first; tech titles only |
+| Local | BrighterMonday | HTML scraping | Front-page listing links; no category filter |
+| Local | JobsInKenya | HTML scraping | Front-page `/job/` links; no tech-title filter |
+| Local | DuckDuckGo HTML | Search scraping | Optional user-defined discovery searches; frequently returns bot-challenge pages |
+| Local | Company career pages | HTML scraping | User-managed watchlist; short links resolved first; role-word link heuristics, capped at 25 detail pages |
 
-Local listings are filtered by a tech-title regex before scoring, so HR, supply-chain and sales roles from the boards don't leak into the dashboard.
+The local board scrapers collect what the board front pages expose. They do **not** pre-filter by category or tech title, so non-tech board listings can appear; your hide keywords, weights, strictness and dealbreakers are what narrow the Local view. The optional DuckDuckGo searches come from the discovery-query list, and career-page scans use role-word heuristics rather than a tech-title allow-list.
+
+### What controls coverage
+
+Coverage is decided by the fetchers, not by the scoring controls:
+
+* **Global breadth** comes from each source's own query, category, tag and region rules (for example Remotive's Software Development/AI categories, Himalayas' software/ML searches, Remote OK's `dev`/`ai` tags, and We Work Remotely's Programming feed). Source outages and rate limits also change coverage.
+* **Local breadth** comes from the front page of each configured board, the optional discovery searches, and the enabled watched career pages (first page of role links, up to 25 detail pages per site).
+* **Not coverage controls:** keywords, weights, strictness and the tier-profile selector. They change scores, highlights, hide rules and what the dashboard displays, but they never change what is fetched. A profile switch is a read-time re-score; it does not trigger a scrape and does not rewrite the keyword table.
+* **Batch scope:** a Local run adds or refreshes the roles it returns. Rows from earlier Local runs that are still in SQLite remain visible with their original `batch_id`; a row returned again is re-stamped with the latest run.
 
 ## Scoring Engine
 
-The `keywords` table is the source of truth for which terms score and which terms highlight or hide. There is one row per keyword per scope (`global` or `local`). Global jobs are scored with Global rows; Local jobs with Local rows. The five weights are shared and stored on the scoring profile in `settings`. `DEFAULT_SCORING_CONFIG` in `app/job_dashboard.py` is the fallback when a weight is missing or a fresh database is seeded. Profiles are normalised on read: values are lowercased, de-duplicated, length-capped and unknown keys are dropped. Saved profiles keep only the five weights; keyword lists are not stored there.
+The `keywords` table is the source of truth for the Custom workspace: which terms score and which terms highlight or hide. There is one row per keyword per scope (`global` or `local`). Global jobs are scored with Global rows; Local jobs with Local rows. The five weights are shared and stored on the scoring profile in `settings`. `DEFAULT_SCORING_CONFIG` in `app/job_dashboard.py` is the fallback when a weight is missing or a fresh database is seeded. Workspace profiles are normalised on read: values are lowercased, de-duplicated, length-capped and count-capped (60 core terms, 40 for each of the other four flat lists), and unknown keys are dropped; v2 groups allow up to 300 terms per group. Saved workspace profiles keep only the five weights; keyword lists are not stored there.
+
+Two optional tier files compile onto the same scoring engine:
+
+* `jsearch-tier-profiles.json` — the v1 flat format. It maps the file's group names onto the five workspace weight slots, so it cannot represent every named group (for example, `Teaching & training`).
+* `jsearch-tier-profiles.v2.json` — the v2 format. Each profile owns exact group names, weights, scopes (`title`, `body`, `both`) and keywords; the loader validates the file independently and keeps those values rather than coercing them into slot labels. It supports one `Role-type` title group, hard `-40` dealbreaker groups and a soft `Degree (soft)` group at `-10` with no red flag.
+
+Both files are personal and gitignored. The dashboard selector offers `Custom (workspace)` plus every v2 profile for the current scope. Selecting a profile changes scoring only: it never edits the keyword table. Saving the keyword workspace, saving weights, resetting the profile, or applying a CV import switches the affected scopes back to `Custom (workspace)` so the edit is visible. Scores are recomputed on read under the active profile and are never written back by a re-score.
 
 Each row has a `weight_group` (`core_skills`, `ai_skills`, `good_matches`, `pos_skills`, `dealbreakers`, or empty) and a `type`:
 
@@ -68,7 +84,7 @@ Each row has a `weight_group` (`core_skills`, `ai_skills`, `good_matches`, `pos_
 
 Pausing a row stops both its score and its highlight/hide effect. New keywords in a positive group highlight; new dealbreakers hide.
 
-Matching uses word boundaries for plain terms (`\bpostgres\b`), so `postgres` does not match *postgresql*, while terms that cannot be expressed with `\b` (`c++`, `c#`, `.net`, `node.js`) use literal matching. The dashboard's highlight/hide filter uses the same rules as the scorer. `pos` is an ordinary `pos_skills` term, not a separate hard-coded rule, so it still will not match *position* or *repository*.
+Matching uses explicit ASCII lookarounds at both ends: `(?<![A-Za-z0-9_])term(?![A-Za-z0-9_])`. Plain terms therefore do not match suffixes or prefixes (`postgres` not *postgresql*, `intern` not *internal*, `u.s. citizen` not *u.s. citizenship*), and punctuation terms use the same rule (`c++` not *c++17*, `node.js` not *node.jsx*, `.net` not *.net8*). The Python scorer and the dashboard's highlight/hide filter share this rule. A teaser is scored and filtered from its title only; its short summary is never treated as a description. V2 groups can be scoped to `title`, `body` or `both`. Hard `-40` dealbreaker groups still raise red flags; the soft `-10` degree group only subtracts points. `pos` is an ordinary `pos_skills` term, not a separate hard-coded rule, so it still will not match *position* or *repository*.
 
 | Group | Default weight | Default keywords |
 | :-- | :-- | :-- |
@@ -88,11 +104,11 @@ Older databases are migrated once, flagged by `keyword_workspace_version = 2`. E
 | Balanced | Hard drop | 5 | Penalty only | 0 |
 | Lenient | Penalty only | 0 | Penalty only | −10 |
 
-Presets are applied in the browser by the strictness toggle; the server scores every job once so the toggle is instant. Presets own the thresholds and whether dealbreakers are enforced, not the keyword lists or weights. Lists come from the keyword rows for that job's source; weights come from the shared profile.
+Presets are applied in the browser by the strictness toggle. The server re-scores on read under the active profile, so a profile switch, workspace save or CV apply immediately changes the scores the browser filters. Presets own the thresholds and whether dealbreakers are enforced, not the keyword lists or weights. Custom lists come from the keyword rows for that job's source; Custom weights come from the shared profile. A selected v2 profile supplies its own groups and weights.
 
 ### Engineering notes
 
-* **Bounded word matching** — `r'\bkeyword\b'` prevents false positives such as `pos` matching *position*, *composition* or *repository*.
+* **Bounded matching** — explicit ASCII lookarounds prevent false positives such as `pos` matching *position*, *composition* or *repository*, and stop suffix leaks such as `5+ years` matching *15+ years*.
 * **Hard drop vs penalty** — Remote listings with any dealbreaker are removed under Strict/Balanced. Local listings are only penalised, because board titles are terse and often miss obvious keywords.
 * **Blocklist** — Paywalled or gated hosts (`linkedin.com`, `glassdoor.com`, and similar listing sites) are dropped before rendering, regardless of score. Remotive job links are kept. Arbeitnow is not fetched; it is a Europe-local board.
 
@@ -100,13 +116,14 @@ Presets are applied in the browser by the strictness toggle; the server scores e
 
 The dashboard is a dark, responsive React interface built around the J-Search cyan/blue brand mark. It keeps the original scoring and API behaviour while adding score rings, glass panels, keyword chips, and a role-detail drawer.
 
-* **Two tabs:** Global and Local — each with its own result count, and each filtered with that scope's highlight and hide keywords.
-* **Keywords & weights:** One modal with Global and Local tabs. All five weight cards stay visible. Each chip can change behaviour (highlight, hide, or score only), pause, move to another weight, or be deleted. Keywords with no weight sit in a visibility-only section. One Save writes both scopes and the shared weights, then rescores and rebuilds the dashboard. Persisted in SQLite.
+* **Two tabs:** Global and Local — each with its own result count, its own active profile, and each filtered with that scope's highlight and hide keywords.
+* **Profile selector:** `Custom (workspace)` plus every v2 tier profile for the current scope. Selecting one re-scores the feed on read and shows that profile's name beside every score. Tier profiles are read-only; editing keywords or weights returns the affected scopes to Custom.
+* **Keywords & weights:** One modal with Global and Local tabs. All five weight cards stay visible. Each chip can change behaviour (highlight, hide, or score only), pause, move to another weight, or be deleted. Keywords with no weight sit in a visibility-only section. One Save writes both scopes and the shared weights, returns both selectors to Custom, then rescores and rebuilds the dashboard. Persisted in SQLite.
 * **Broad fetch:** Scrapers always fetch a wide set of postings. Keywords change scoring and what the dashboard shows; they do not change what is fetched.
 * **Strictness toggle:** Strict / Balanced / Lenient.
 * **Sort:** most recommended first, newest first, or lowest match first.
-* **Export:** **Export JSON** and **Export Word** download every role in the current tab and filters, not just the page on screen. Each file includes the description, matched signals, red flags, and the highlight keywords that fit that posting.
-* **Score rings:** emerald for 80+, cyan for 50–79, muted slate below 50.
+* **Export:** **Export JSON** and **Export Word** download every role in the current tab and filters, not just the page on screen. Each file includes the description, matched signals, red flags, the highlight keywords that fit that posting, and per-result `profile_id`, `batch_id`, `scored_at` and `fetched_under_profile` metadata when present. Pre-existing rows without metadata omit those fields rather than exporting nulls.
+* **Score rings:** emerald for 80+, cyan for 50–79, muted slate below 50. The active profile's name sits under each ring, including the detail drawer.
 * **Run controls:** Run All, Run Global Only, and Run Local Only, with live Applied/Hidden tallies in the header.
 * **Job detail drawer:** Review Entry opens a slide-over with the full description, matched signals, red flags, score, and quick apply link.
 * **Local Sources:** paste a company careers page or a whole WhatsApp message. Short links are resolved and the real destination is shown before anything is imported. Scans are review-gated: pick the tech roles to import and optionally watch the page on future Local runs. Watched pages can be paused or removed.
@@ -206,23 +223,26 @@ If the endpoint is unreachable, the import fails with a provider-aware message. 
 | `/refresh` | POST | Re-run all scrapers |
 | `/applied` | GET | Applied-jobs tracker page |
 | `/hidden` | GET | Dismissed-jobs tracker page |
-| `/api/jobs` | GET | Scored jobs as JSON, excluding applied/hidden postings |
-| `/api/export` | POST | `{"format": "json"\|"docx", "scope": "global"\|"local", "strictness": "...", "sort": "...", "highlight_keywords": [...], "jobs": [...]}` — download the roles currently shown, with descriptions, matches, red flags and fitting highlight keywords |
+| `/api/jobs` | GET | Scored jobs as JSON, excluding applied/hidden postings. Scores are recomputed on read under each scope's active profile and include `profile_id`, `profileName`, `batch_id`, `fetched_under_profile` and `scored_at` |
+| `/api/export` | POST | `{"format": "json"\|"docx", "scope": "global"\|"local", "strictness": "...", "sort": "...", "highlight_keywords": [...], "jobs": [...]}` — download the roles currently shown, with descriptions, matches, red flags, fitting highlight keywords and per-result profile/batch metadata |
 | `/api/keywords` | GET | Highlight and hide keywords for both scopes, each with enabled state and weight group. Top-level `focus` and `exclude` mirror Global |
 | `/api/keywords/add` | POST | `{"type": "focus"\|"exclude"\|"score", "value": "...", "scope": "global"\|"local", "weight_group": "core_skills"\|...}` |
 | `/api/keywords/state` | POST | `{"type": "...", "scope": "global"\|"local", "states": {"keyword": true\|false}}` — pause/enable without deleting |
 | `/api/keywords/delete` | POST | `{"type": "...", "scope": "global"\|"local", "values": ["..."]}` |
 | `/api/keyword-workspace` | GET | Shared weights, defaults, the five group definitions, and every keyword row for both scopes |
-| `/api/keyword-workspace` | POST | `{"weights": {...}, "scopes": {"global": [...], "local": [...]}}` — replace both keyword sets and merge weights in one write, then rescore and rebuild the dashboard. Requires at least one valid weight and both scope lists |
-| `/api/weights` | GET | Weights plus the enabled lists for one scope (`?scope=global` or `?scope=local`) |
-| `/api/weights` | POST | `{"weights": {...}}` — save shared weights only, then rescore. Keyword rows are left as they are |
-| `/api/profile` | GET | Saved weights, the effective config for each scope, candidate profile, dismissal counts and model configuration |
+| `/api/keyword-workspace` | POST | `{"weights": {...}, "scopes": {"global": [...], "local": [...]}}` — replace both keyword sets and merge weights in one write, switch both selectors to Custom, then rescore and rebuild the dashboard. Requires at least one valid weight and both scope lists |
+| `/api/weights` | GET | Custom weights plus the enabled lists for one scope (`?scope=global` or `?scope=local`) |
+| `/api/weights` | POST | `{"weights": {...}}` — save shared Custom weights only, switch both selectors to Custom, then rescore. Keyword rows are left as they are |
+| `/api/profile` | GET | Saved weights, the effective config for each scope, active profile entries, candidate profile, dismissal counts and model configuration |
+| `/api/profiles` | GET | Profile selector catalog for both scopes, active entries, latest batch ids, and v2 load status |
+| `/api/profile/active` | POST | `{"scope": "global"\|"local", "profile_id": "custom"\|"<v2 id>"}` — select the read-only profile for one scope and rescore on read |
+| `/api/profiles/reload` | POST | Re-read `jsearch-tier-profiles.v2.json` without restarting. A missing file clears the catalog so selectors fall back to Custom; an invalid file leaves the previous catalog in place; either failure returns an error |
 | `/api/llm/test` | POST | Send a tiny, CV-free prompt to verify the configured endpoint, key and model |
 | `/api/profile/extract` | POST | Raw PDF/DOCX/TXT body (max 10 MB) — extracted text for review; nothing is stored |
 | `/api/profile/analyze` | POST | `{"cv_text": "...", "preferences": "...", "scope": "global"\|"local"\|"both"}` — validated proposal plus impact preview; saves only the structured candidate profile |
 | `/api/profile/preview` | POST | `{"profile": {...}, "focus": [...], "exclude": [...], "scope": "...", "mode": "add"\|"replace"}` — impact preview without saving |
-| `/api/profile/apply` | POST | Same payload as preview. Persists the shared weights and writes keywords into the selected scope or both. `"mode": "replace"` clears only those scopes |
-| `/api/profile/reset` | POST | Delete the saved scoring weights and restore default weights |
+| `/api/profile/apply` | POST | Same payload as preview. Persists the shared weights and writes keywords into the selected scope or both, switches those scopes to Custom. `"mode": "replace"` clears only those scopes |
+| `/api/profile/reset` | POST | Delete the saved scoring weights, restore default weights, and switch both scopes to Custom |
 | `/api/local-sites` | GET | Watched company career pages with enabled state |
 | `/api/local-sites/scan` | POST | `{"text": "..."}` — extract up to 3 URLs, resolve short links, preview tech roles; nothing is saved |
 | `/api/local-sites/apply` | POST | `{"token": "...", "watch": true, "jobs": ["url"]}` — import selected roles and optionally watch the resolved page |
@@ -239,19 +259,22 @@ If the endpoint is unreachable, the import fails with a provider-aware message. 
 | Table | Columns |
 | :-- | :-- |
 | `keywords` | `id`, `scope` (`global`/`local`), `value`, `weight_group` (one of the five groups, or empty), `type` (`focus`/`exclude`/`score`), `enabled` (1 = active, 0 = paused) — unique on `(scope, value)` |
-| `settings` | `key` (primary key), `value` (JSON), `updated_at` — shared scoring weights, `keyword_workspace_version`, candidate profile and watched local sources |
-| `jobs` | `id`, `title`, `company`, `location`, `url` (unique), `description`, `source`, `score`, `matches`, `redflags`, `fetched_at` |
-| `decisions` | `job_key` (primary key), `status` (`applied`/`dismissed`), `reason`, `note`, `title`, `company`, `location`, `url`, `source`, `score`, `applied_at`, `created_at`, `updated_at` |
+| `settings` | `key` (primary key), `value` (JSON), `updated_at` — shared scoring weights, `keyword_workspace_version`, `active_profile`, `latest_batch`, candidate profile and watched local sources |
+| `jobs` | `id`, `title`, `company`, `location`, `url` (unique), `description`, `source`, `score`, `matches`, `redflags`, `fetched_at`, `batch_id`, `fetched_under_profile` |
+| `decisions` | `job_key` (primary key), `status` (`applied`/`dismissed`), `reason`, `note`, `title`, `company`, `location`, `url`, `source`, `score`, `profile_name`, `applied_at`, `created_at`, `updated_at` |
 
 Default keywords are seeded the first time the database is created, once into each scope. Older databases are migrated automatically to the workspace schema: highlight and hide rows are copied into both scopes, scoring-list membership is collapsed to one weight per keyword, and the profile is reduced to the five weights. Paused states are preserved. The `keyword_workspace_version` setting is `2` after that migration.
 
-Decision snapshots (title, company, score, etc.) are stored alongside the key, so the tracker pages do not depend on the `jobs` row still existing.
+`batch_id` and `fetched_under_profile` are additive job-migration columns; `decisions.profile_name` is an additive decision-snapshot column. When an existing table is missing any of these columns, `init_db` first writes a consistent SQLite backup beside the database (`jsearch.db.bak-<UTC timestamp>`) and prints its path, then adds the columns. Existing rows keep null/empty metadata; exports omit those fields. `INSERT OR REPLACE` keeps one row per URL and re-stamps a job returned by the latest run, while older Local rows keep their original batch id. Active profile ids and latest batch ids live in `settings`; there is one active profile per scope.
+
+Decision snapshots (title, company, score, profile name, etc.) are stored alongside the key, so the tracker pages do not depend on the `jobs` row still existing.
 
 ## Local Data and Privacy
 
 `data/jsearch.db` and `output/dashboard.html` are runtime artifacts, not source files. Both are ignored by git and must never be committed or force-added.
 
 * `data/jsearch.db` stores fetched jobs, decisions, keywords, and the scoring/candidate profile. It may contain personal job-search data. Back it up separately; deleting it loses your decisions and saved profile.
+* `jsearch-tier-profiles.json` and `jsearch-tier-profiles.v2.json` are personal tier files and are gitignored. The v2 file holds your exact group names, weights, scopes and keywords. Keep both out of commits and consider keeping backups outside the repository.
 * `output/dashboard.html` is regenerated from the database on startup and whenever the dashboard is rebuilt. It is safe to delete.
 
 The `data/` and `output/` directories are created automatically on first run, so a fresh clone works without them. Keep any database backups outside the repository.
@@ -281,12 +304,15 @@ Node.js 18 or newer is required. The build writes fixed-name assets (`app.js`, `
 ```text
 ├── run.py                           # HTTP server, pipeline orchestration, API routes
 ├── requirements.txt                 # Runtime dependencies
+├── jsearch-tier-profiles.json       # Optional v1 flat tier profiles (gitignored, personal)
+├── jsearch-tier-profiles.v2.json    # Optional v2 scoped tier profiles (gitignored, personal)
 ├── .env.example                     # Hosted/local model configuration template
 ├── app/
 │   ├── paths.py                     # Project paths (database, generated output, static assets)
 │   ├── env.py                       # Dependency-free .env loader
 │   ├── db.py                        # SQLite layer (keywords, jobs, decisions, settings)
 │   ├── job_dashboard.py             # Scoring engine, presets, React shell + bootstrap
+│   ├── tier_profiles.py             # V1 flat and v2 named-group profile loaders/validation
 │   ├── export_results.py            # JSON and Word downloads of the visible results
 │   ├── cv_profile.py                # CV scrubbing, validation, profile proposal
 │   ├── cv_import.py                 # Local PDF/DOCX/TXT text extraction for uploads
@@ -312,9 +338,12 @@ Node.js 18 or newer is required. The build writes fixed-name assets (`app.js`, `
 │   ├── fetch_rss_jobs.py            # Global RSS feeds
 │   ├── fetch_local_merchants.py     # Local Kenyan board scrapers
 │   ├── fetch_career_sites.py        # Watched career pages and short-link resolution
-│   └── local_common.py              # Shared local-source headers and tech-title filter
+│   └── local_common.py              # Shared local-source headers and text helpers
 ├── tests/
+│   ├── fixtures/                     # Sanitised v1/v2 tier fixtures (no personal data)
 │   ├── test_profile.py              # Stdlib unittest suite for the profile pipeline
+│   ├── test_scoring_groups.py        # Scopes, boundaries, v2 exact scoring and regression checks
+│   ├── test_profile_metadata.py      # Migration backup, batch/profile metadata and read-time re-score
 │   ├── test_cv_import.py            # PDF/DOCX/TXT extraction and limit tests
 │   ├── test_env.py                  # .env parsing and precedence tests
 │   ├── test_llm_client.py           # Config redaction and model error tests
@@ -350,7 +379,10 @@ python -m unittest discover -s tests -v
 * Local Sources reads static HTML. JavaScript-only career pages, logins and infinite-scroll listings are not supported; the scanner follows the first page of role links and caps each site at 25 detail pages. A redesign can require selector or link-heuristic changes.
 * WhatsApp messages are pasted into the dashboard, not read automatically. WhatsApp Desktop/Web has no supported local API, and its local message store is encrypted; scraping it is fragile and against its terms.
 * Short links are resolved and the final destination is shown before import. Local/private addresses, credentials in URLs and non-standard ports are rejected; only `http`/`https` pages are fetched.
-* Job identity is the normalised URL (host + path). A reposted job with a new slug/URL will reappear, the same role listed on two sources with different URLs is treated as two jobs, and boards that put the job ID only in query parameters can collide.
+* Job identity is the normalised URL (host + path). A reposted job with a new slug/URL will reappear, the same role listed on two sources with different URLs is treated as two jobs, and boards that put the job ID only in query parameters can collide. `jobs.url` is currently `UNIQUE` without `source`; decisions are keyed by the source-less normalised key, so cross-source URL collisions remain a known limitation. Adding `UNIQUE(source, url)` is deliberately deferred because it would require rebuilding the jobs table.
+* The v1 tier loader maps display names onto the five workspace weight slots. It cannot represent a group such as `Teaching & training`; use the v2 file for named, scoped groups. The Focused regression check in both tier files is **STALE**: it asks for 35, while the profile reaches 19 (v1) or 27 (v2). It is kept visible rather than silently lowered.
+* Flat profiles keep the legacy read-time caps (60 `core_skills` terms, 40 for each other list), applied after keyword rows are sorted by value. Custom therefore ignores enabled terms beyond those caps: the live database currently has 72 Global and 77 Local enabled dealbreakers, and `senior`, `staff` and `phd` fall outside Global's first 40. V2 groups use a 300-term-per-group limit and are not affected. Raise or remove the flat caps before relying on Custom for long dealbreaker lists.
+* The local board scrapers read only the front pages they are configured for, and career-page scans read the first page of role links (up to 25 detail pages per site). Coverage is a fetcher concern; keywords and profiles do not widen it.
 * Decisions live in `data/jsearch.db`; deleting the database deletes the application history.
 * Saving the keyword workspace or applying a CV import rescores jobs and rebuilds the dashboard. Scrapers still ignore keywords; only the view and the score change.
 * CV import accepts text-based PDFs, DOCX, TXT and Markdown. Scanned/image-only PDFs and legacy `.doc` files are not supported; scanned CVs would need OCR. Two-column PDF layouts can scramble reading order, so review the extracted text before analysing. The candidate's name is not masked — only email, phone, URLs and handles are — so use a zero-retention, no-training provider (Cloudflare Workers AI) or a local model when the CV contains sensitive details.

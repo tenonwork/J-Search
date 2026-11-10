@@ -65,7 +65,7 @@ def _job(item):
     source = item.get('source')
     if source not in _SCOPES:
         source = 'global'
-    return {
+    result = {
         'title': _text(item.get('title')) or 'Untitled role',
         'company': _text(item.get('company')) or 'Unknown company',
         'location': _text(item.get('location')) or 'Location not listed',
@@ -78,6 +78,19 @@ def _job(item):
         'highlights': _keyword_list(item.get('highlights')),
         'teaser': bool(item.get('teaser')),
     }
+    # Re-score metadata is per result and optional. Pre-existing rows have no
+    # batch/profile metadata, so null fields are omitted rather than exported
+    # as empty strings.
+    for key, limit in (
+        ('profile_id', 80),
+        ('batch_id', 80),
+        ('scored_at', 64),
+        ('fetched_under_profile', 80),
+    ):
+        value = _text(item.get(key), limit)
+        if value:
+            result[key] = value
+    return result
 
 
 def normalize_snapshot(payload):
@@ -168,6 +181,18 @@ def _docx_document(snapshot):
             f"{job['company']} · {job['location']} · "
             f"{job['source'].title()} · score {job['score']}"
         )
+        metadata = [
+            f"{label}: {job[key]}"
+            for key, label in (
+                ('profile_id', 'Profile'),
+                ('batch_id', 'Batch'),
+                ('scored_at', 'Scored at'),
+                ('fetched_under_profile', 'Fetched under'),
+            )
+            if job.get(key)
+        ]
+        if metadata:
+            document.add_paragraph(' · '.join(metadata))
         if job['url']:
             document.add_paragraph(job['url'])
         document.add_heading('Matched signals', level=3)
