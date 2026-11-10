@@ -58,9 +58,7 @@ class FetchConfigTests(unittest.TestCase):
             self.assertIn(term, himalayas, term)
 
         remotive = set(fetch_config.rows_for('remotive', 'category'))
-        self.assertIn('software-development', remotive)
-        self.assertIn('artificial-intelligence', remotive)
-        self.assertIn('education', remotive)
+        self.assertEqual(remotive, set())
 
         remoteok = set(fetch_config.rows_for('remoteok', 'tag'))
         self.assertIn('dev', remoteok)
@@ -72,11 +70,11 @@ class FetchConfigTests(unittest.TestCase):
     def test_planned_requests_are_computed_and_below_the_cap(self):
         counts = fetch_config.planned_request_counts()
         self.assertEqual(counts['workingnomads'], 1)
-        self.assertEqual(counts['remotive'], 6)
+        self.assertNotIn('remotive', counts)
         self.assertEqual(counts['himalayas'], 19)
         self.assertEqual(counts['remoteok'], 9)
         self.assertEqual(counts['jobicy'], 15)
-        self.assertEqual(fetch_config.planned_request_total(), 50)
+        self.assertEqual(fetch_config.planned_request_total(), 44)
         self.assertLessEqual(
             fetch_config.planned_request_total(),
             fetch_config.MAX_REQUESTS_PER_RUN,
@@ -165,13 +163,6 @@ class GlobalFetcherFixtureTests(unittest.TestCase):
         self.assertIn('Software Engineer (Electron.js)', titles)
         self.assertTrue(all(job['url'].startswith('https://himalayas.app/') for job in jobs))
 
-    def test_remotive_fixture_keeps_open_regions_only(self):
-        fixture = json.loads((FIXTURES / 'remotive_jobs.json').read_text(encoding='utf-8'))
-        requester = FakeRequester(payload=fixture)
-        jobs = live._fetch_remotive(requester)
-        self.assertEqual([job['title'] for job in jobs], ['Tier III Service Desk Engineer'])
-        self.assertEqual(len(requester.calls), 6)
-
     def test_jobicy_fixture_and_documented_tag_requests(self):
         fixture = json.loads((FIXTURES / 'jobicy_jobs.json').read_text(encoding='utf-8'))
         requester = FakeRequester(payload=fixture)
@@ -193,7 +184,6 @@ class GlobalFetcherFixtureTests(unittest.TestCase):
 
     def test_one_source_failure_does_not_fail_the_run(self):
         with patch.object(live, '_fetch_workingnomads', side_effect=RuntimeError('down')), \
-                patch.object(live, '_fetch_remotive', return_value=[]), \
                 patch.object(live, '_fetch_jobicy', return_value=[]), \
                 patch.object(live, '_fetch_himalayas', return_value=[]), \
                 patch.object(live, '_fetch_remoteok', return_value=[{

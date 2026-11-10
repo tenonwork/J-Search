@@ -97,24 +97,6 @@ def himalayas_is_software(job):
     return re.search(r"\b(?:engineering|developer|data|ai)\b", blob) is not None
 
 
-def remotive_category_slugs(categories):
-    """Software Development, plus AI or machine learning when Remotive lists it."""
-    chosen = []
-    for item in categories or []:
-        if not isinstance(item, dict):
-            continue
-        name = str(item.get("name") or "").lower()
-        slug = str(item.get("slug") or "").strip()
-        if not slug:
-            continue
-        if "software" in name or slug in ("software-dev", "software-development"):
-            chosen.append(slug)
-            continue
-        if re.search(r"\b(?:ai|machine learning|artificial intelligence)\b", name) or slug in ("ai", "machine-learning"):
-            chosen.append(slug)
-    return chosen or ["software-dev"]
-
-
 def _fetch_workingnomads(requester=None):
     """Working Nomads - public JSON feed (most reliable global source)."""
     requester = requester or PoliteRequester()
@@ -136,46 +118,6 @@ def _fetch_workingnomads(requester=None):
     except Exception as e:
         print("  [Global][WorkingNomads] Failed: " + str(e))
         return []
-
-
-def _remotive_job(job):
-    location = str(job.get("candidate_required_location") or "")
-    if not keeps_open_region(location):
-        return None
-    return {
-        "title": job.get("title", "Untitled Role"),
-        "company": job.get("company_name", "Unknown Company"),
-        "location": "Remote (" + (location or "Global") + ")",
-        "url": job.get("url", "#"),
-        "desc": _strip_html(job.get("description", "") or ""),
-    }
-
-
-def _fetch_remotive(requester=None):
-    """Remotive's documented category slugs, filtered for open regions."""
-    requester = requester or PoliteRequester()
-    jobs = []
-    seen = set()
-    try:
-        for slug in rows_for("remotive", "category"):
-            response = requester.get(
-                "remotive",
-                SOURCE_URLS["remotive"],
-                params={"category": slug},
-            )
-            if response is None or response.status_code != 200:
-                continue
-            payload = _decode_json(response)
-            for raw in payload.get("jobs", []):
-                job = _remotive_job(raw)
-                if not job or job["url"] in seen:
-                    continue
-                seen.add(job["url"])
-                jobs.append(job)
-        return jobs
-    except Exception as e:
-        print("  [Global][Remotive] Failed: " + str(e))
-        return jobs
 
 
 def _himalayas_job(job):
@@ -346,7 +288,6 @@ def get_live_remote_jobs():
     requester = PoliteRequester()
     fetchers = [
         ("WorkingNomads", _fetch_workingnomads),
-        ("Remotive", _fetch_remotive),
         ("Jobicy", _fetch_jobicy),
         ("Himalayas", _fetch_himalayas),
         ("RemoteOK", _fetch_remoteok),

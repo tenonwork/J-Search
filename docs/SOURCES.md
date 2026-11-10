@@ -1,0 +1,70 @@
+# Source Policy and Attribution
+
+J-Search is a local-first triage tool. It reads public job feeds, scores the
+results against a personal profile, and shows them in a dashboard on the same
+machine. It does not republish listings, run an open job board, submit
+applications, or fetch application pages.
+
+This document records which sources are allowed, why the others were removed,
+and what attribution each retained source requires.
+
+## Rules
+
+1. **Public endpoints only.** A source is fetched only when its public API,
+   RSS feed, or HTML listing is reachable without login, payment, or a
+   permission bypass.
+2. **No apply-page fetching.** Liveness and expiry checks may call Jobicy's
+   `/api/jobs/status?ids=` endpoint or an ATS's public API. J-Search never opens
+   an application form or follows an apply link.
+3. **Terms and robots first.** A source is removed when its terms prohibit
+   automated access or public display, when robots blocks the configured feed,
+   or when the terms cannot be read. A broken endpoint is also removed rather
+   than guessed around.
+4. **Polite pacing.** Requests are paced per source, retries are bounded, and
+   each run has a request budget. Rate-limit responses are respected.
+5. **Local display only.** Fetched listings stay in the local SQLite database.
+   They are not published, syndicated, or redistributed. The database and the
+   generated dashboard are gitignored.
+6. **Attribution stays visible.** The dashboard footer names every retained
+   source and links to its home page. Every card also links to the original
+   posting, which is the source's own link-back.
+7. **Expiry wins.** A listing past a source-provided expiry is dropped before
+   it can be shown, even when it would otherwise score well.
+
+## Retained sources
+
+| Source | Method | Attribution and link-back | Retention notes |
+| :-- | :-- | :-- | :-- |
+| Working Nomads | Public JSON API `exposed_jobs` | Credit "Working Nomads" and keep its home-page link | Public feed; no documented query or tag parameters |
+| Jobicy | Public JSON API `/api/jobs` | Credit "Jobicy" and link every card to the original posting | Base feed plus documented `tag=` filters; use Jobicy's status endpoint for liveness |
+| Himalayas | Public JSON API `/jobs/api/search` | Credit "Himalayas"; use the supplied `applicationLink` | Apply links must stay on the API-provided URL; drop expired roles |
+| Remote OK | Public JSON API `/api` | Mention "Remote OK" and link back to Remote OK when sharing | Verified tags only; the first JSON item is a legal banner, not a job |
+| We Work Remotely | Public RSS category feeds | Credit "We Work Remotely" and link to the original posting | Programming and engineering categories; short summaries are teasers |
+
+The dashboard footer implements the visible credit. `SOURCE_ATTRIBUTION` in
+`fetchers/fetch_config.py` is the machine-readable copy used by tests.
+
+## Retired sources
+
+| Source | Reason for removal |
+| :-- | :-- |
+| Remotive (API and RSS) | Terms prohibit automated access without written permission; robots disallows `/api/*` |
+| Jobspresso | robots disallows query-string feeds (`Disallow: /*?`) and the terms prohibit public display |
+| JobServe | The configured RSS endpoint is broken |
+| EU Remote | The terms endpoint was unreachable (HTTP 520) and the feed is unreliable |
+
+Removed sources are recorded in `RETIRED_SOURCES` in
+`fetchers/fetch_config.py`. Tests assert that none of them appears in a fetch
+URL, a parameter row, an RSS feed, or a fetcher module, so a future edit cannot
+silently reintroduce one. Existing rows from an older database are not deleted,
+but they are not refreshed or fetched again.
+
+## Data handling
+
+- Fetched descriptions are stored locally for scoring and review.
+- The SQLite database, generated dashboard, tier profiles, Android keystore,
+  and signing properties are gitignored.
+- Personal data from CV import is handled separately; see the privacy notes in
+  the README.
+- Removing a source does not remove its historical rows from an existing local
+  database. Delete `data/jsearch.db` if you want a clean rebuild.

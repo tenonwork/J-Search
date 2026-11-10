@@ -28,3 +28,8 @@ env/
 jsearch-tier-profiles.json
 jsearch-tier-profiles.v2.json
 jsearch-tier-profiles*.json.bak-*
+
+# Android signing material and build output must stay local
+*.keystore
+keystore.properties
+/android/app/build/

@@ -21,16 +21,8 @@ HEADERS = {
 
 
 RSS_FEEDS = [
-    # We Work Remotely
+    # We Work Remotely is the only RSS source retained by the Stage 2 policy.
     ("WeWorkRemotely", "https://weworkremotely.com/categories/remote-programming-jobs.rss"),
-    # Jobspresso
-    ("Jobspresso", "https://jobspresso.co/feed/?post_type=job_listing"),
-    # Remotive has RSS sometimes
-    ("RemotiveRSS", "https://remotive.com/remote-jobs/rss"),
-    # Otta/Welcome to the Jungle alternatives
-    ("JobServe", "https://www.jobserve.com/gb/en/JobSearch.aspx?shid=RSS"),
-    # EU Remote
-    ("EU-Remote", "https://euremotejobs.com/rss/"),
 ]
 
 
@@ -86,7 +78,7 @@ def get_rss_remote_jobs():
     print("  [RSS Jobs] Fetching from RSS feeds...")
     
     all_jobs = []
-    with ThreadPoolExecutor(max_workers=4) as executor:
+    with ThreadPoolExecutor(max_workers=1) as executor:
         future_to_source = {executor.submit(_fetch_feed, name, url): name for name, url in RSS_FEEDS}
         for future in as_completed(future_to_source):
             source = future_to_source[future]
@@ -104,14 +96,11 @@ def get_rss_remote_jobs():
 def is_global_noise(job):
     """Drop blog posts and titles that are not software roles.
 
-    EU Remote Jobs mixes articles into its feed. Nurse, sales and internship
-    titles show up on the other boards too, so those are checked everywhere.
+    Nurse, sales and internship titles show up on the retained boards, so those
+    are checked everywhere. How-to articles are not job postings.
     """
     title = job.get('title') or ''
-    url = (job.get('url') or '').lower()
-    if 'euremotejobs.com' in url and ('/blog/' in url or _HOW_TO.search(title)):
-        return True
-    return _TITLE_NOISE.search(title) is not None
+    return _HOW_TO.search(title) is not None or _TITLE_NOISE.search(title) is not None
 
 
 def without_global_noise(jobs):

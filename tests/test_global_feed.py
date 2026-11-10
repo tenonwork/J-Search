@@ -12,7 +12,6 @@ class GlobalFeedFilterTests(unittest.TestCase):
         self.assertNotIn('arbeitnow', source)
         names = [name for name, _fn in [
             ("WorkingNomads", live_jobs._fetch_workingnomads),
-            ("Remotive", live_jobs._fetch_remotive),
             ("Jobicy", live_jobs._fetch_jobicy),
             ("Himalayas", live_jobs._fetch_himalayas),
             ("RemoteOK", live_jobs._fetch_remoteok),
@@ -74,15 +73,6 @@ class GlobalFeedFilterTests(unittest.TestCase):
         self.assertFalse(live_jobs.himalayas_is_software({"parentCategories": ["Sales"]}))
         self.assertFalse(live_jobs.himalayas_is_software({"parentCategories": ["Email"]}))
 
-    def test_remotive_slugs_prefer_software_and_ai(self):
-        slugs = live_jobs.remotive_category_slugs([
-            {"name": "Software Development", "slug": "software-dev"},
-            {"name": "Sales", "slug": "sales"},
-            {"name": "Artificial Intelligence", "slug": "ai"},
-        ])
-        self.assertEqual(slugs, ["software-dev", "ai"])
-        self.assertEqual(live_jobs.remotive_category_slugs([]), ["software-dev"])
-
     def test_programming_feed_replaces_the_all_jobs_feed(self):
         from fetchers.fetch_rss_jobs import RSS_FEEDS
         feeds = dict(RSS_FEEDS)
@@ -97,8 +87,8 @@ class GlobalFeedFilterTests(unittest.TestCase):
         self.assertTrue(_matches_skill("candidates must be located in texas", "must be located in"))
         self.assertTrue(_matches_skill("u.s. only applicants", "u.s. only"))
 
-    def test_remotive_job_urls_are_not_blocked(self):
-        self.assertFalse(_is_blocked('https://remotive.com/remote-jobs/software-engineer-123'))
+    def test_gated_hosts_are_blocked(self):
+        self.assertFalse(_is_blocked('https://remoteok.com/remote-jobs/software-engineer-123'))
         self.assertTrue(_is_blocked('https://www.linkedin.com/jobs/view/1'))
 
     def test_blog_posts_and_non_job_titles_are_dropped(self):

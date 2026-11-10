@@ -23,6 +23,14 @@ import {
 } from './lib/utils';
 import { paginate } from './lib/pagination';
 
+const SOURCE_CREDITS = [
+  { name: 'Working Nomads', url: 'https://www.workingnomads.com/' },
+  { name: 'Jobicy', url: 'https://jobicy.com/' },
+  { name: 'Himalayas', url: 'https://himalayas.app/' },
+  { name: 'Remote OK', url: 'https://remoteok.com/' },
+  { name: 'We Work Remotely', url: 'https://weworkremotely.com/' },
+];
+
 export default function App({ bootstrap }) {
   const [jobs, setJobs] = useState(Array.isArray(bootstrap.jobs) ? bootstrap.jobs : []);
   const [keywords, setKeywords] = useState({
@@ -388,13 +396,32 @@ export default function App({ bootstrap }) {
           )}
         </div>
 
-        <footer className="mt-8 flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.04] py-4 text-[9px] text-slate-700">
-          <span className="uppercase tracking-[0.18em]">J-Search · Your digital navigator</span>
-          <span className="inline-flex items-center gap-1.5">
-            Review-gated imports
-            <ArrowUpRight className="h-2.5 w-2.5" />
-            Local-first
-          </span>
+        <footer className="mt-8 border-t border-white/[0.04] py-4 text-[9px] text-slate-700">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="uppercase tracking-[0.18em]">J-Search · Your digital navigator</span>
+            <span className="inline-flex items-center gap-1.5">
+              Review-gated imports
+              <ArrowUpRight className="h-2.5 w-2.5" />
+              Local-first
+            </span>
+          </div>
+          <p className="mt-2 leading-relaxed">
+            Listings via{' '}
+            {SOURCE_CREDITS.map((source, index) => (
+              <span key={source.name}>
+                <a
+                  href={source.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="underline decoration-white/[0.12] underline-offset-2 transition hover:text-slate-400"
+                >
+                  {source.name}
+                </a>
+                {index < SOURCE_CREDITS.length - 1 ? ', ' : '. '}
+              </span>
+            ))}
+            Every card links to its original posting.
+          </p>
         </footer>
       </main>
 

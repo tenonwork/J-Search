@@ -29,10 +29,48 @@ DEFAULT_HEADERS = {
 
 SOURCE_URLS = {
     "workingnomads": "https://www.workingnomads.com/api/exposed_jobs/",
-    "remotive": "https://remotive.com/api/remote-jobs",
     "jobicy": "https://jobicy.com/api/jobs",
     "himalayas": "https://himalayas.app/jobs/api/search",
     "remoteok": "https://remoteok.com/api",
+}
+
+# Sources kept by the retention policy. Names and home-page links are shown in
+# the dashboard footer so every listing has visible attribution and a link back.
+SOURCE_ATTRIBUTION = {
+    "workingnomads": {
+        "name": "Working Nomads",
+        "url": "https://www.workingnomads.com/",
+        "credit": "Listing data via Working Nomads",
+    },
+    "jobicy": {
+        "name": "Jobicy",
+        "url": "https://jobicy.com/",
+        "credit": "Listing data via Jobicy; every card links to the original posting",
+    },
+    "himalayas": {
+        "name": "Himalayas",
+        "url": "https://himalayas.app/",
+        "credit": "Listing data via Himalayas; apply links use the supplied applicationLink",
+    },
+    "remoteok": {
+        "name": "Remote OK",
+        "url": "https://remoteok.com/",
+        "credit": "Listing data via Remote OK; link back to Remote OK when sharing",
+    },
+    "weworkremotely": {
+        "name": "We Work Remotely",
+        "url": "https://weworkremotely.com/",
+        "credit": "Listing data via We Work Remotely",
+    },
+}
+
+# Removed under the Stage 2 retention policy. Kept here as machine-readable
+# documentation so a fetch path cannot quietly reintroduce them.
+RETIRED_SOURCES = {
+    "remotive": "Terms prohibit automated access without permission; robots disallow /api/*",
+    "jobspresso": "robots disallow query-string feeds and terms prohibit public display",
+    "jobserve": "configured RSS endpoint is broken",
+    "eu-remote": "terms are unreachable (HTTP 520) and the feed is unreliable",
 }
 
 REQUEST_TIMEOUT = 20
@@ -41,7 +79,7 @@ RETRY_BACKOFF_SECONDS = 1.5
 MAX_RETRIES = 1
 RETRY_STATUS_CODES = frozenset({429, 500, 502, 503, 504})
 
-# Planned worst case from the rows below is 50 requests. The extra headroom
+# Planned worst case from the rows below is 44 requests. The extra headroom
 # lets a retry run without silently dropping the tail of a source.
 MAX_REQUESTS_PER_RUN = 60
 MAX_REQUESTS_PER_SOURCE = 25
@@ -73,13 +111,6 @@ FETCH_PARAMETERS = (
     ("himalayas", "q", "instructor"),
     ("himalayas", "q", "technical trainer"),
     ("himalayas", "q", "coding instructor"),
-    # Remotive category= (slugs from /api/remote-jobs/categories).
-    ("remotive", "category", "software-development"),
-    ("remotive", "category", "artificial-intelligence"),
-    ("remotive", "category", "customer-service"),
-    ("remotive", "category", "devops"),
-    ("remotive", "category", "information-technology"),
-    ("remotive", "category", "education"),
     # RemoteOK tag= (tags verified against the live API on 2026-11-10).
     ("remoteok", "tag", "dev"),
     ("remoteok", "tag", "ai"),

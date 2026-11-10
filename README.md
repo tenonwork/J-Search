@@ -41,13 +41,11 @@ The pipeline is split into five decoupled layers:
 
 | Scope | Source | Method | Notes |
 | :-- | :-- | :-- | :-- |
-| Global | Working Nomads | Public JSON API | Most reliable source in practice |
-| Global | Remotive | Public JSON API | Software Development, Artificial Intelligence, Customer Service, DevOps, Information Technology and Education categories. US, UK, and LATAM-only roles are dropped |
-| Global | Jobicy | Public JSON API | Base feed plus documented `tag=` filters for the profile union |
-| Global | Himalayas | Public JSON API | Every configured query; the original software/ML searches stay two pages deep, broadened searches use one. Apply links stay on Himalayas |
-| Global | Remote OK | Public JSON API | Verified `dev`, `ai`, `full-stack`, `typescript`, `react`, `support`, `devops`, `instructor` and `education` tags, full descriptions. US, UK, and LATAM-only roles are dropped |
-| Global | We Work Remotely | RSS feed | Programming category only. No region filter. Short summaries are teasers and scored from the title |
-| Global | Jobspresso, EU Remote | RSS feeds | Fragile bonus sources. Short summaries are teasers. EU Remote blog posts are dropped |
+| Global | Working Nomads | Public JSON API | Most reliable source in practice. Credit "Working Nomads" and link back |
+| Global | Jobicy | Public JSON API | Base feed plus documented `tag=` filters for the profile union. Credit "Jobicy" and link every card to the original posting; liveness uses Jobicy's status endpoint |
+| Global | Himalayas | Public JSON API | Every configured query; the original software/ML searches stay two pages deep, broadened searches use one. Apply links use the API's supplied `applicationLink`; expired roles are dropped. Credit "Himalayas" |
+| Global | Remote OK | Public JSON API | Verified `dev`, `ai`, `full-stack`, `typescript`, `react`, `support`, `devops`, `instructor` and `education` tags, full descriptions. US, UK, and LATAM-only roles are dropped. Mention "Remote OK" and link back when sharing |
+| Global | We Work Remotely | RSS feed | Programming category only. No region filter. Short summaries are teasers and scored from the title. Credit "We Work Remotely" |
 | Local | BrighterMonday | HTML scraping | Front-page listing links; title-only teasers. Its terms prohibit detail-page scraping without written consent |
 | Local | JobsInKenya | HTML scraping | Front-page `/job/` links, then missing detail pages are fetched once and cached by URL (max 60 per run, override with `JSEARCH_DETAIL_FETCH_LIMIT`; 2 workers, 1s gap, 10s timeout) |
 | Local | MyJobMag | HTML scraping | Static public `/jobs` listing; its terms do not prohibit use. No login or JavaScript rendering needed |
@@ -55,7 +53,7 @@ The pipeline is split into five decoupled layers:
 | Local | Company career pages | HTML scraping | User-managed watchlist; short links resolved first; role-word link heuristics, capped at 25 detail pages |
 
 Global queries, categories and tags live in `fetchers/fetch_config.py` as
-`(source, parameter, value)` rows. The current plan is 50 HTTP requests per
+`(source, parameter, value)` rows. The current plan is 44 HTTP requests per
 Global run against a hard cap of 60, with a 0.5s per-source gap, one retry and
 exponential backoff for 429/5xx responses. Unsupported combinations (for
 example Remote OK `supabase` or `sysadmin` tags and Working Nomads queries) are
@@ -63,13 +61,20 @@ recorded in the same module with a reason instead of being guessed. Arbeitnow
 stays off. Fuzu is not fetched because its terms prohibit scraping or
 harvesting platform data without authorisation.
 
+Remotive (API and RSS), Jobspresso, JobServe and EU Remote were removed under
+the Stage 2 retention policy; their terms, robots rules or broken endpoints made
+them unsafe to keep. They are recorded in `RETIRED_SOURCES`, and tests ensure no
+fetch path reintroduces them. The full policy, attribution requirements and
+removal reasons live in [`docs/SOURCES.md`](docs/SOURCES.md). The dashboard
+footer also names and links every retained source.
+
 The local board scrapers collect what the board front pages expose. They do **not** pre-filter by category or tech title, so non-tech board listings can appear; your hide keywords, weights, strictness and dealbreakers are what narrow the Local view. The optional DuckDuckGo searches come from the discovery-query list, and career-page scans use role-word heuristics rather than a tech-title allow-list.
 
 ### What controls coverage
 
 Coverage is decided by the fetchers, not by the scoring controls:
 
-* **Global breadth** comes from each source's own query, category, tag and region rules. The editable union lives in `fetchers/fetch_config.py`: Himalayas uses 17 queries, Remotive six documented category slugs, Remote OK nine verified tags and Jobicy its base feed plus 14 documented tag filters. Every original query is retained. Source outages and rate limits also change coverage.
+* **Global breadth** comes from each source's own query, tag and region rules. The editable union lives in `fetchers/fetch_config.py`: Himalayas uses 17 queries, Remote OK nine verified tags and Jobicy its base feed plus 14 documented tag filters. Every original query is retained. Source outages and rate limits also change coverage.
 * **Local breadth** comes from the front page of each configured board, the optional discovery searches, JobsInKenya detail enrichment, MyJobMag's static listing, and the enabled watched career pages (first page of role links, up to 25 detail pages per site). On startup, 20 bundled Local discovery searches are added to the settings table idempotently; existing searches keep their order and wording, and the career-page watchlist is never touched.
 * **Not coverage controls:** keywords, weights, strictness and the tier-profile selector. They change scores, highlights, hide rules and what the dashboard displays, but they never change what is fetched. A profile switch is a read-time re-score; it does not trigger a scrape and does not rewrite the keyword table.
 * **Batch scope:** a Local run adds or refreshes the roles it returns. Rows from earlier Local runs that are still in SQLite remain visible with their original `batch_id`; a row returned again is re-stamped with the latest run.
@@ -120,7 +125,7 @@ Presets are applied in the browser by the strictness toggle. The server re-score
 
 * **Bounded matching** — explicit ASCII lookarounds prevent false positives such as `pos` matching *position*, *composition* or *repository*, and stop suffix leaks such as `5+ years` matching *15+ years*.
 * **Hard drop vs penalty** — Remote listings with any dealbreaker are removed under Strict/Balanced. Local listings are only penalised, because board titles are terse and often miss obvious keywords.
-* **Blocklist** — Paywalled or gated hosts (`linkedin.com`, `glassdoor.com`, and similar listing sites) are dropped before rendering, regardless of score. Remotive job links are kept. Arbeitnow is not fetched; it is a Europe-local board.
+* **Blocklist** — Paywalled or gated hosts (`linkedin.com`, `glassdoor.com`, and similar listing sites) are dropped before rendering, regardless of score. Retired sources are not fetched. Arbeitnow is not fetched; it is a Europe-local board.
 
 ## Dashboard
 
@@ -287,6 +292,9 @@ Decision snapshots (title, company, score, profile name, etc.) are stored alongs
 * `data/jsearch.db` stores fetched jobs, decisions, keywords, and the scoring/candidate profile. It may contain personal job-search data. Back it up separately; deleting it loses your decisions and saved profile.
 * `jsearch-tier-profiles.json` and `jsearch-tier-profiles.v2.json` are personal tier files and are gitignored. The v2 file holds your exact group names, weights, scopes and keywords. Keep both out of commits and consider keeping backups outside the repository.
 * `output/dashboard.html` is regenerated from the database on startup and whenever the dashboard is rebuilt. It is safe to delete.
+* Android signing material (`*.keystore`, `keystore.properties`) and `android/app/build/` are gitignored. Never commit or force-add them.
+
+**Third-party listings:** Global roles come from public Jobicy, Himalayas, Remote OK, Working Nomads and We Work Remotely endpoints. J-Search stores and displays them only on your machine, keeps the source name and home-page link visible in the dashboard footer, and links every card to the original posting. It does not republish or redistribute listings, and it never fetches an application page. Source terms, robots rules, attribution requirements and removal reasons are recorded in [`docs/SOURCES.md`](docs/SOURCES.md).
 
 The `data/` and `output/` directories are created automatically on first run, so a fresh clone works without them. Keep any database backups outside the repository.
 
@@ -318,6 +326,8 @@ Node.js 18 or newer is required. The build writes fixed-name assets (`app.js`, `
 ├── jsearch-tier-profiles.json       # Optional v1 flat tier profiles (gitignored, personal)
 ├── jsearch-tier-profiles.v2.json    # Optional v2 scoped tier profiles (gitignored, personal)
 ├── .env.example                     # Hosted/local model configuration template
+├── docs/
+│   └── SOURCES.md                   # Source policy, retention reasons and attribution requirements
 ├── app/
 │   ├── paths.py                     # Project paths (database, generated output, static assets)
 │   ├── env.py                       # Dependency-free .env loader
