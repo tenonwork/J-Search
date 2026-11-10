@@ -114,5 +114,53 @@ class AbortedDownloadTests(unittest.TestCase):
         handler.wfile.write.assert_called_once_with(b'<html></html>')
 
 
+class DashboardRouteTests(unittest.TestCase):
+    def _call_root(self, page):
+        import run
+
+        handler = run.DashboardHandler.__new__(run.DashboardHandler)
+        handler.path = '/'
+        with mock.patch.object(run, '_load_jobs_from_db') as load, \
+                mock.patch.object(run, '_build_dashboard') as build, \
+                mock.patch.object(run, 'DASHBOARD_PATH', page), \
+                mock.patch.object(run.DashboardHandler, '_serve_file') as serve:
+            run.DashboardHandler.do_GET(handler)
+        return load, build, serve
+
+    def test_root_reuses_the_compiled_dashboard(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            page = Path(tmp) / 'dashboard.html'
+            page.write_text('<!doctype html>', encoding='utf-8')
+            load, build, serve = self._call_root(page)
+
+        load.assert_called_once_with()
+        build.assert_not_called()
+        serve.assert_called_once_with(page, 'text/html; charset=utf-8')
+
+    def test_root_rebuilds_only_when_the_dashboard_is_missing_or_empty(self):
+        for content in (None, ''):
+            with self.subTest(content=content):
+                with tempfile.TemporaryDirectory() as tmp:
+                    page = Path(tmp) / 'dashboard.html'
+                    if content is not None:
+                        page.write_text(content, encoding='utf-8')
+                    _load, build, serve = self._call_root(page)
+
+                build.assert_called_once_with()
+                serve.assert_called_once_with(
+                    page, 'text/html; charset=utf-8',
+                )
+
+
+class LoadingPageTests(unittest.TestCase):
+    def test_loading_page_polls_serially_and_stops_after_redirecting(self):
+        import run
+
+        page = run.LOADING_PAGE
+        self.assertIn("window.location.replace('/')", page)
+        self.assertIn('setTimeout(checkStatus, 1000)', page)
+        self.assertNotIn('setInterval', page)
+
+
 if __name__ == '__main__':
     unittest.main()

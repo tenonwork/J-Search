@@ -859,16 +859,17 @@ LOADING_PAGE = """<!DOCTYPE html>
     <script>
         async function checkStatus() {
             try {
-                const res = await fetch('/status');
-                if (!res.ok) return;
+                const res = await fetch('/status', { cache: 'no-store' });
+                if (!res.ok) throw new Error('status');
                 const data = await res.json();
                 if (!data.running) {
-                    window.location.href = '/';
+                    window.location.replace('/');
+                    return;
                 }
             } catch (e) {}
+            setTimeout(checkStatus, 1000);
         }
         checkStatus();
-        setInterval(checkStatus, 1000);
     </script>
 </body>
 </html>
@@ -1282,11 +1283,18 @@ class DashboardHandler(BaseHTTPRequestHandler):
 
         if path == '/':
             _load_jobs_from_db()
-            try:
-                _build_dashboard()
-            except Exception as e:
-                print('[Dashboard] Rebuild failed:', e)
-            self._serve_file(DASHBOARD_PATH, 'text/html; charset=utf-8')
+            # Pipelines and every mutating API rebuild the file themselves.
+            # Rebuilding on each page load made a 750-job dashboard take ~5s,
+            # which kept the loading page from ever finishing its redirect.
+            if not DASHBOARD_PATH.exists() or DASHBOARD_PATH.stat().st_size == 0:
+                try:
+                    _build_dashboard()
+                except Exception as e:
+                    print('[Dashboard] Rebuild failed:', e)
+            # Hold the build lock while reading so a concurrent pipeline
+            # rebuild cannot truncate the file mid-response.
+            with _dashboard_lock:
+                self._serve_file(DASHBOARD_PATH, 'text/html; charset=utf-8')
         elif path.startswith('/static/'):
             self._serve_static(path[len('/static/'):])
         elif path in ('/favicon.ico', '/favicon-32.png'):
