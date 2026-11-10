@@ -160,6 +160,19 @@ def _v2_group(raw, kind, profile_id, seen_names):
             f"{field} {name!r} scope must be one of {', '.join(V2_GROUP_SCOPES)}"
         )
 
+    only_with_other_match = raw.get("only_with_other_match", False)
+    if not isinstance(only_with_other_match, bool):
+        raise TierProfileError(
+            f"{field} {name!r} only_with_other_match must be true or false"
+        )
+    if kind == "dealbreaker":
+        if only_with_other_match:
+            raise TierProfileError(
+                f"{field} {name!r} only_with_other_match is only valid on "
+                "positive groups"
+            )
+        only_with_other_match = False
+
     keywords = raw.get("keywords")
     if not isinstance(keywords, (list, tuple)):
         raise TierProfileError(f"{field} {name!r} needs a keyword list")
@@ -185,6 +198,7 @@ def _v2_group(raw, kind, profile_id, seen_names):
         "keywords": clean,
         "kind": kind,
         "red_flag": red_flag,
+        "only_with_other_match": only_with_other_match,
     }
 
 

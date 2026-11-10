@@ -1,6 +1,9 @@
+import html
 import re
 
 from concurrent.futures import ThreadPoolExecutor, as_completed
+
+from app.normalization import normalize_job
 
 from .fetch_config import (
     DEFAULT_HIMALAYAS_PAGES,
@@ -20,8 +23,8 @@ _SOFTWARE_ONLY_QUERIES = frozenset({"software engineer", "machine learning"})
 def _strip_html(text):
     if not text:
         return ""
-    text = re.sub(r'<[^>]+>', ' ', text)
-    text = re.sub(r'&[a-z]+;', ' ', text)
+    text = re.sub(r'<[^>]+>', ' ', str(text))
+    text = html.unescape(text)
     return re.sub(r'\s+', ' ', text).strip()
 
 
@@ -239,13 +242,13 @@ def _remoteok_jobs(payload):
         tags = job.get('tags') or []
         if not isinstance(tags, list):
             tags = []
-        jobs.append({
+        jobs.append(normalize_job({
             "title": job.get("position") or "Untitled Role",
             "company": job.get("company") or "Unknown Company",
             "location": "Remote (" + str(job.get("location") or "Worldwide") + ")",
             "url": job.get("url") or job.get("apply_url") or "#",
             "desc": _strip_html(job.get("description") or "") + " " + " ".join(str(tag) for tag in tags),
-        })
+        }))
     return jobs
 
 

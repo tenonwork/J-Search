@@ -4,6 +4,7 @@ import secrets
 from datetime import datetime, timezone
 from urllib.parse import urlparse, urlunparse
 
+from .normalization import normalize_job
 from .paths import DB_PATH
 
 DEFAULT_KEYWORDS = {
@@ -1275,16 +1276,22 @@ def get_jobs(source=None):
     conn.close()
     result = []
     for r in rows:
-        teaser = bool(r['teaser']) if 'teaser' in r.keys() else False
-        if _title_only(r['title'], r['description']):
-            teaser = True
-        result.append({
-            'id': r['id'],
+        job = normalize_job({
             'title': r['title'],
             'company': r['company'],
             'location': r['location'],
-            'url': r['url'],
             'desc': r['description'],
+        })
+        teaser = bool(r['teaser']) if 'teaser' in r.keys() else False
+        if _title_only(job['title'], job['desc']):
+            teaser = True
+        result.append({
+            'id': r['id'],
+            'title': job['title'],
+            'company': job['company'],
+            'location': job['location'],
+            'url': r['url'],
+            'desc': job['desc'],
             'source': r['source'],
             'score': r['score'],
             'matches': json.loads(r['matches'] or '[]'),

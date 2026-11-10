@@ -47,7 +47,8 @@
           "name": "Good matches",
           "weight": 3,
           "scope": "both",
-          "keywords": ["remote"]
+          "keywords": ["remote"],
+          "only_with_other_match": true
         }
       ],
       "dealbreaker_groups": [
@@ -130,7 +131,8 @@
           "name": "Good matches",
           "weight": 3,
           "scope": "both",
-          "keywords": ["remote"]
+          "keywords": ["remote"],
+          "only_with_other_match": true
         }
       ],
       "dealbreaker_groups": [
@@ -207,7 +209,8 @@
           "name": "Good matches",
           "weight": 3,
           "scope": "both",
-          "keywords": ["remote"]
+          "keywords": ["remote"],
+          "only_with_other_match": true
         }
       ],
       "dealbreaker_groups": [
@@ -284,7 +287,8 @@
           "name": "Good matches",
           "weight": 5,
           "scope": "both",
-          "keywords": ["remote"]
+          "keywords": ["remote"],
+          "only_with_other_match": true
         },
         {
           "name": "POS systems",
@@ -373,7 +377,8 @@
           "name": "Good matches",
           "weight": 5,
           "scope": "both",
-          "keywords": ["remote"]
+          "keywords": ["remote"],
+          "only_with_other_match": true
         },
         {
           "name": "POS systems",
@@ -456,7 +461,8 @@
           "name": "Good matches",
           "weight": 5,
           "scope": "both",
-          "keywords": ["remote"]
+          "keywords": ["remote"],
+          "only_with_other_match": true
         }
       ],
       "dealbreaker_groups": [

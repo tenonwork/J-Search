@@ -37,6 +37,7 @@ from app.job_dashboard import (
 )
 from app.applied_page import build_decisions_page
 from app.env import load_dotenv
+from app.normalization import normalize_job
 from app.paths import DASHBOARD_PATH, DASHBOARD_STATIC_DIR
 from app import cv_import, cv_profile, db, export_results, llm_client, tier_profiles
 
@@ -347,6 +348,7 @@ def _score_for_storage(jobs, scope='global', batch_id=None, profile_id=None):
     profile_id = profile_id or config.get('profile_id') or 'custom'
     scored = []
     for job in jobs:
+        job = normalize_job(job)
         score, goods, bads = score_job(job, config)
         enriched = dict(job)
         enriched['score'] = score

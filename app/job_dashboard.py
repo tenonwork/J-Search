@@ -4,6 +4,7 @@ import json
 from datetime import datetime, timezone
 from urllib.parse import urlparse
 
+from .normalization import strip_remoteok_block, unescape_html
 from .paths import DASHBOARD_PATH
 
 
@@ -217,9 +218,11 @@ def normalize_group(group, kind="positive", max_terms=MAX_GROUP_TERMS):
     if kind == "dealbreaker":
         weight = max(-100, min(0, weight))
         red_flag = bool(group.get("red_flag", True))
+        only_with_other_match = False
     else:
         weight = max(0, min(100, weight))
         red_flag = False
+        only_with_other_match = group.get("only_with_other_match") is True
     return {
         "name": name,
         "weight": weight,
@@ -227,6 +230,7 @@ def normalize_group(group, kind="positive", max_terms=MAX_GROUP_TERMS):
         "keywords": keywords,
         "kind": "dealbreaker" if kind == "dealbreaker" else "positive",
         "red_flag": red_flag,
+        "only_with_other_match": only_with_other_match,
     }
 
 
@@ -309,14 +313,14 @@ def scoring_groups(config):
 
 
 def title_text(job):
-    return str(job.get("title", "") or "").lower()
+    return unescape_html(job.get("title", "") or "").lower()
 
 
 def body_text(job):
     """Description text used for scoring. Teasers are title-only postings."""
     if job.get("teaser"):
         return ""
-    return str(job.get("desc", "") or "").lower()
+    return strip_remoteok_block(unescape_html(job.get("desc", "") or "")).lower()
 
 
 def job_text(job):
@@ -554,11 +558,33 @@ def score_job(job, config=None):
     match_keys = set()
     red_flag_keys = set()
 
-    for group in scoring_groups(config):
+    groups = scoring_groups(config)
+    group_hits = []
+    for group in groups:
         text = texts.get(group.get("scope"), texts["both"])
-        for word in group.get("keywords") or []:
-            if not _matches_skill(text, word):
-                continue
+        group_hits.append([
+            word for word in group.get("keywords") or []
+            if _matches_skill(text, word)
+        ])
+
+    # A positive group with only_with_other_match is a bonus. It contributes
+    # only when an ungated positive group also matched. The gate itself never
+    # counts as support, so two gated groups cannot bootstrap each other.
+    supported = any(
+        group.get("kind") != "dealbreaker"
+        and not group.get("only_with_other_match")
+        and hits
+        for group, hits in zip(groups, group_hits)
+    )
+
+    for group, hits in zip(groups, group_hits):
+        if (
+            group.get("kind") != "dealbreaker"
+            and group.get("only_with_other_match")
+            and not supported
+        ):
+            continue
+        for word in hits:
             weight = int(group.get("weight", 0))
             score += weight
             if group.get("kind") == "dealbreaker":
