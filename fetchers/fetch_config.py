@@ -62,6 +62,11 @@ SOURCE_ATTRIBUTION = {
         "url": "https://weworkremotely.com/",
         "credit": "Listing data via We Work Remotely",
     },
+    "hn": {
+        "name": "Hacker News",
+        "url": "https://news.ycombinator.com/",
+        "credit": "Who is hiring threads via Hacker News and the public Algolia API",
+    },
 }
 
 # Removed under the Stage 2 retention policy. Kept here as machine-readable

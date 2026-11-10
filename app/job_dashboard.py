@@ -7,6 +7,7 @@ from urllib.parse import urlparse
 from .normalization import strip_remoteok_block, unescape_html
 from .paths import DASHBOARD_PATH
 from fetchers.fetch_ats_jobs import origin_label as ats_origin_label
+from fetchers.fetch_hn_jobs import origin_label as hn_origin_label
 
 
 DASHBOARD_SHELL = """<!DOCTYPE html>
@@ -637,6 +638,10 @@ def passes_filters(job, config=None, strictness="balanced", exclude_keywords=())
     return True
 
 
+def _origin_label(origin):
+    return ats_origin_label(origin) or hn_origin_label(origin)
+
+
 def build_dashboard(remote_jobs=None, local_leads=None, config=None, configs=None,
                     exclude_keys=None, applied_count=0, dismissed_count=0,
                     profile_catalog=None, active_profiles=None,
@@ -674,7 +679,7 @@ def build_dashboard(remote_jobs=None, local_leads=None, config=None, configs=Non
             "source": source,
             "teaser": bool(job.get('teaser')),
             "origin": job.get("origin") or "",
-            "originLabel": ats_origin_label(job.get("origin")),
+            "originLabel": _origin_label(job.get("origin")),
             "profile_id": job_config.get("profile_id") or "custom",
             "profileName": job_config.get("profile_name") or "Custom (workspace)",
             "batch_id": job.get("batch_id"),

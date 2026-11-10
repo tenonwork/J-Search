@@ -8,7 +8,7 @@ from fetchers import fetch_rss_jobs as rss
 
 
 ROOT = Path(__file__).resolve().parents[1]
-RETAINED = {'workingnomads', 'jobicy', 'himalayas', 'remoteok', 'weworkremotely'}
+RETAINED = {'workingnomads', 'jobicy', 'himalayas', 'remoteok', 'weworkremotely', 'hn'}
 RETIRED_NAMES = {
     'remotive': 'Remotive',
     'jobspresso': 'Jobspresso',
@@ -106,7 +106,7 @@ class AttributionTests(unittest.TestCase):
 
     def test_planned_requests_match_the_retained_sources(self):
         counts = fetch_config.planned_request_counts()
-        self.assertEqual(set(counts), RETAINED - {'weworkremotely'})
+        self.assertEqual(set(counts), RETAINED - {'weworkremotely', 'hn'})
         self.assertEqual(fetch_config.planned_request_total(), 44)
 
 

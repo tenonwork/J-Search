@@ -22,6 +22,14 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse, parse_qs
 
 from fetchers.fetch_ats_jobs import get_ats_jobs, origin_label as ats_origin_label
+from fetchers.fetch_hn_jobs import (
+    HN_CACHE_MAX_AGE_DAYS,
+    HN_CRAWL_DELAY_SECONDS,
+    cache_is_fresh as hn_cache_is_fresh,
+    get_hn_jobs,
+    origin_label as hn_origin_label,
+    refresh_hn_snapshot,
+)
 from fetchers.fetch_live_jobs import get_live_remote_jobs
 from fetchers.fetch_local_merchants import (
     enrich_jobsinkenya_descriptions, get_local_board_jobs, get_myjobmag_jobs,
@@ -59,6 +67,8 @@ HOST = os.environ.get('JSEARCH_HOST', '127.0.0.1')
 _pipeline_lock = threading.Lock()
 _dashboard_lock = threading.Lock()
 _pipeline_running = False
+_hn_refreshing = False
+_hn_refresh_lock = threading.Lock()
 _global_jobs = []
 _local_jobs = []
 _scoring_profile = None
@@ -389,6 +399,54 @@ def _seed_discovery_queries():
     return result
 
 
+def _origin_label(origin):
+    """Dashboard label for an ATS company or Hacker News origin."""
+    return ats_origin_label(origin) or hn_origin_label(origin)
+
+
+def _hn_payload():
+    """Snapshot metadata for GET /api/hn; the roles themselves are Global rows."""
+    snapshot = db.get_hn_snapshot()
+    latest = None
+    if snapshot:
+        latest = {
+            "thread_id": snapshot.get("thread_id"),
+            "title": snapshot.get("title"),
+            "thread_url": snapshot.get("thread_url"),
+            "fetched_at": snapshot.get("fetched_at"),
+            "job_count": int(snapshot.get("job_count") or 0),
+            "fresh": bool(hn_cache_is_fresh(snapshot)),
+        }
+    return {
+        "snapshot": latest,
+        "snapshots": db.get_hn_snapshots(),
+        "refreshing": _hn_refreshing,
+        "cache_max_age_days": HN_CACHE_MAX_AGE_DAYS,
+        "crawl_delay_seconds": HN_CRAWL_DELAY_SECONDS,
+    }
+
+
+def _start_hn_refresh():
+    """Refresh the HN snapshot in the background. Returns False when busy."""
+    global _hn_refreshing
+    with _hn_refresh_lock:
+        if _hn_refreshing:
+            return False
+        _hn_refreshing = True
+
+    def worker():
+        global _hn_refreshing
+        try:
+            refresh_hn_snapshot()
+        except Exception as exc:
+            print('[HN] Manual refresh failed:', exc)
+        finally:
+            _hn_refreshing = False
+
+    threading.Thread(target=worker, daemon=True).start()
+    return True
+
+
 def _load_jobs_from_db():
     """Load persisted jobs from SQLite when nothing is in memory."""
     global _global_jobs, _local_jobs
@@ -482,7 +540,7 @@ def _api_jobs():
                 "source": source,
                 "teaser": bool(job.get('teaser')),
                 "origin": job.get('origin') or '',
-                "originLabel": ats_origin_label(job.get('origin')),
+                "originLabel": _origin_label(job.get('origin')),
                 "profile_id": profile_id,
                 "profileName": profile_name,
                 "batch_id": job.get('batch_id'),
@@ -783,9 +841,10 @@ def run_pipeline_global():
         remote_jobs, live_stats = get_live_remote_jobs(return_stats=True)
         rss_jobs, rss_stats = get_rss_remote_jobs(return_stats=True)
         ats_jobs, ats_stats = get_ats_jobs(return_stats=True)
-        fetch_stats = {**live_stats, **rss_stats, **ats_stats}
+        hn_jobs, hn_stats = get_hn_jobs(return_stats=True)
+        fetch_stats = {**live_stats, **rss_stats, **ats_stats, **hn_stats}
 
-        all_remote_combined = remote_jobs + rss_jobs + ats_jobs
+        all_remote_combined = remote_jobs + rss_jobs + ats_jobs + hn_jobs
         all_remote = without_global_noise(_deduplicate_jobs(all_remote_combined))
         _global_jobs = all_remote
         try:
@@ -841,10 +900,11 @@ def run_pipeline_all():
         remote_jobs, live_stats = get_live_remote_jobs(return_stats=True)
         rss_jobs, rss_stats = get_rss_remote_jobs(return_stats=True)
         ats_jobs, ats_stats = get_ats_jobs(return_stats=True)
-        fetch_stats = {**live_stats, **rss_stats, **ats_stats}
+        hn_jobs, hn_stats = get_hn_jobs(return_stats=True)
+        fetch_stats = {**live_stats, **rss_stats, **ats_stats, **hn_stats}
         local_leads = _fetch_local_jobs()
 
-        all_remote_combined = remote_jobs + rss_jobs + ats_jobs
+        all_remote_combined = remote_jobs + rss_jobs + ats_jobs + hn_jobs
         all_remote = without_global_noise(_deduplicate_jobs(all_remote_combined))
         all_local = _deduplicate_jobs(local_leads)
         _global_jobs = all_remote
@@ -1428,6 +1488,8 @@ class DashboardHandler(BaseHTTPRequestHandler):
             self._respond_json(200, {'sites': db.get_local_sites()})
         elif path == '/api/discovery-queries':
             self._respond_json(200, {'queries': db.get_discovery_queries()})
+        elif path == '/api/hn':
+            self._respond_json(200, _hn_payload())
         elif path == '/api/jobs':
             _load_jobs_from_db()
             body = json.dumps(_api_jobs()).encode('utf-8')
@@ -1531,6 +1593,12 @@ class DashboardHandler(BaseHTTPRequestHandler):
             payload = {'status': 'ok'}
             payload.update(_decision_counts())
             self._respond(200, json.dumps(payload).encode('utf-8'), 'application/json')
+        elif path == '/api/hn/refresh':
+            started = _start_hn_refresh()
+            self._respond_json(200, {
+                'status': 'started' if started else 'busy',
+                'refreshing': True,
+            })
         elif path == '/api/profile/extract':
             self._handle_profile_extract()
         elif path == '/api/llm/test':

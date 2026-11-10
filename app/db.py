@@ -486,6 +486,14 @@ def init_db():
         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
         PRIMARY KEY(batch_id, source)
     )''')
+    c.execute('''CREATE TABLE IF NOT EXISTS hn_snapshots(
+        thread_id TEXT PRIMARY KEY,
+        title TEXT NOT NULL DEFAULT '',
+        thread_url TEXT NOT NULL DEFAULT '',
+        fetched_at TEXT NOT NULL DEFAULT '',
+        job_count INTEGER NOT NULL DEFAULT 0,
+        jobs_json TEXT NOT NULL DEFAULT '[]'
+    )''')
     detail_columns = {
         row['name']
         for row in c.execute('PRAGMA table_info(local_detail_cache)').fetchall()
@@ -904,6 +912,62 @@ def get_batch_stats(batch_id=None):
         c.execute('''SELECT batch_id, source, fetched, kept, strict, redflag,
                 below10, error, created_at FROM batch_stats
             ORDER BY batch_id DESC, source''')
+    rows = [dict(row) for row in c.fetchall()]
+    conn.close()
+    return rows
+
+
+def save_hn_snapshot(thread_id, title, thread_url, jobs, fetched_at=''):
+    """Store exactly one parsed snapshot per HN monthly thread."""
+    thread_id = str(thread_id or '').strip()
+    if not thread_id or not isinstance(jobs, list):
+        return False
+    init_db()
+    conn = get_conn()
+    c = conn.cursor()
+    c.execute('''INSERT OR REPLACE INTO hn_snapshots(
+            thread_id, title, thread_url, fetched_at, job_count, jobs_json)
+        VALUES(?,?,?,?,?,?)''', (
+        thread_id,
+        str(title or ''),
+        str(thread_url or ''),
+        str(fetched_at or _now_iso()),
+        len(jobs),
+        json.dumps(jobs),
+    ))
+    conn.commit()
+    conn.close()
+    return True
+
+
+def get_hn_snapshot(thread_id=None):
+    """Read one snapshot by thread id, or the newest stored snapshot."""
+    init_db()
+    conn = get_conn()
+    c = conn.cursor()
+    if thread_id:
+        c.execute('SELECT * FROM hn_snapshots WHERE thread_id=?', (str(thread_id),))
+    else:
+        c.execute('SELECT * FROM hn_snapshots ORDER BY fetched_at DESC LIMIT 1')
+    row = c.fetchone()
+    conn.close()
+    if row is None:
+        return None
+    snapshot = dict(row)
+    try:
+        snapshot['jobs'] = json.loads(snapshot.get('jobs_json') or '[]')
+    except (TypeError, ValueError):
+        snapshot['jobs'] = []
+    return snapshot
+
+
+def get_hn_snapshots():
+    """Snapshot metadata for the settings/status view, newest first."""
+    init_db()
+    conn = get_conn()
+    c = conn.cursor()
+    c.execute('''SELECT thread_id, title, thread_url, fetched_at, job_count
+        FROM hn_snapshots ORDER BY fetched_at DESC''')
     rows = [dict(row) for row in c.fetchall()]
     conn.close()
     return rows

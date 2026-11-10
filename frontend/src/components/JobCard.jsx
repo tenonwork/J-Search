@@ -28,7 +28,7 @@ export default function JobCard({ job, focused, onReview, onApplied, onDismiss }
               <span className="source-chip">{job.source === 'local' ? 'Local' : 'Global'}</span>
               {job.originLabel && (
                 <span className="inline-flex items-center rounded-md border border-white/[0.08] bg-white/[0.03] px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-[0.14em] text-slate-400">
-                  ATS · {job.originLabel}
+                  {job.origin === 'hn' ? job.originLabel : `ATS · ${job.originLabel}`}
                 </span>
               )}
               {job.teaser && (

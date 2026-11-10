@@ -40,6 +40,7 @@ and what attribution each retained source requires.
 | Himalayas | Public JSON API `/jobs/api/search` | Credit "Himalayas"; use the supplied `applicationLink` | Apply links must stay on the API-provided URL; drop expired roles |
 | Remote OK | Public JSON API `/api` | Mention "Remote OK" and link back to Remote OK when sharing | Verified tags only; the first JSON item is a legal banner, not a job |
 | We Work Remotely | Public RSS category feeds | Credit "We Work Remotely" and link to the original posting | Four verified feeds: full-stack, back-end, front-end and DevOps/sysadmin; short summaries are teasers |
+| Hacker News | Public Algolia HN API | Credit "Hacker News" and link to the original comment or posting | One cached snapshot per monthly “Who is hiring?” thread, 30-day cache, 30-second request gate matching `Crawl-delay: 30`, manual refresh only |
 
 ## Company ATS boards
 
@@ -61,6 +62,23 @@ These APIs are read-only listing endpoints. J-Search never requests the
 `applyUrl`, never opens an application form, and never submits an application.
 Every card links to the ATS-hosted posting. Deferred boards (Cal.com, Deel,
 Automattic, Hasura, Remote, Neon) are deliberately absent from the seed.
+
+## Hacker News
+
+Hacker News is read through Algolia's public API (`hn.algolia.com`). J-Search
+discovers the current monthly “Ask HN: Who is hiring?” thread, fetches its
+top-level comments, and stores one parsed snapshot per thread in
+`hn_snapshots`. The snapshot is reused for 30 days; a refresh happens only when
+that cache is stale on a manual Global run, or when the user calls
+`POST /api/hn/refresh`. There is no scheduled or daily polling.
+
+`news.ycombinator.com/robots.txt` asks for `Crawl-delay: 30`. Every HN API
+request is gated by the same 30-second interval, and the timestamp is persisted
+so a restart does not reset it. Replies, “who wants to be hired” posts and
+comments that do not look like job listings are skipped. Each card links to the
+first ATS or employer link in the comment, falling back to the HN comment
+itself. HN roles keep `source='global'` and use the `hn` origin in the API
+payload.
 
 
 The dashboard footer implements the visible credit. `SOURCE_ATTRIBUTION` in

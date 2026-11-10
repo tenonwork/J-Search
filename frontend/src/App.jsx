@@ -29,6 +29,7 @@ const SOURCE_CREDITS = [
   { name: 'Himalayas', url: 'https://himalayas.app/' },
   { name: 'Remote OK', url: 'https://remoteok.com/' },
   { name: 'We Work Remotely', url: 'https://weworkremotely.com/' },
+  { name: 'Hacker News', url: 'https://news.ycombinator.com/' },
 ];
 
 export default function App({ bootstrap }) {

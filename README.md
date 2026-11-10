@@ -47,6 +47,7 @@ The pipeline is split into five decoupled layers:
 | Global | Remote OK | Public JSON API | Verified `dev`, `ai`, `full-stack`, `typescript`, `react`, `support`, `devops`, `instructor` and `education` tags, full descriptions. US, UK, and LATAM-only roles are dropped. Mention "Remote OK" and link back when sharing |
 | Global | We Work Remotely | RSS feeds | Four verified category feeds: full-stack, back-end, front-end and DevOps/sysadmin. Cross-feed duplicates are removed and the entry cap is 200. No region filter. Short summaries are teasers and scored from the title. Credit "We Work Remotely" |
 | Global | Company ATS boards | Public JSON APIs (Ashby, Greenhouse, Lever) | 14 seeded company boards, including Supabase, PostHog, n8n, Linear, Vercel, Sentry, GitLab, Zapier, Oyster, Andela, Toptal, Mintlify, Temporal and ClickHouse/Langfuse. Jobs keep `source='global'` and carry an `ats:<company>` origin label. ATS requests use a separate 1/second budget and a 20-board cap; no application page is opened |
+| Global | Hacker News | Public Algolia HN API | The current monthly “Who is hiring?” thread is parsed once and cached for 30 days. Requests respect HN's `Crawl-delay: 30`. Refresh is manual (or automatic when the snapshot is stale on a Global run); there is no daily polling. Credit "Hacker News" and link each card to the original comment or posting |
 | Local | BrighterMonday | HTML scraping | Front-page listing links; title-only teasers. Its terms prohibit detail-page scraping without written consent |
 | Local | JobsInKenya | HTML scraping | Front-page `/job/` links, then missing detail pages are fetched once and cached by URL (max 60 per run, override with `JSEARCH_DETAIL_FETCH_LIMIT`; 2 workers, 1s gap, 10s timeout) |
 | Local | MyJobMag | HTML scraping | Static public `/jobs` listing; its terms do not prohibit use. No login or JavaScript rendering needed |
@@ -75,7 +76,7 @@ The local board scrapers collect what the board front pages expose. They do **no
 
 Coverage is decided by the fetchers, not by the scoring controls:
 
-* **Global breadth** comes from each source's own query, tag and region rules. The editable union lives in `fetchers/fetch_config.py`: Himalayas uses 17 queries, Remote OK nine verified tags and Jobicy its base feed plus 14 documented tag filters. Every original query is retained. A separate seed of company ATS boards lives in `fetchers/fetch_ats_jobs.py`: one public API request per board, paced at one per second, with a 20-board cap. Source outages and rate limits also change coverage.
+* **Global breadth** comes from each source's own query, tag and region rules. The editable union lives in `fetchers/fetch_config.py`: Himalayas uses 17 queries, Remote OK nine verified tags and Jobicy its base feed plus 14 documented tag filters. Every original query is retained. A separate seed of company ATS boards lives in `fetchers/fetch_ats_jobs.py`: one public API request per board, paced at one per second, with a 20-board cap. Hacker News adds the top-level comments of the current monthly “Who is hiring?” thread from one cached snapshot in `fetchers/fetch_hn_jobs.py`; it is refreshed only when the 30-day cache is stale or when `/api/hn/refresh` is called, and each API request waits 30 seconds to match HN's `Crawl-delay`. Source outages and rate limits also change coverage.
 * **Local breadth** comes from the front page of each configured board, the optional discovery searches, JobsInKenya detail enrichment, MyJobMag's static listing, and the enabled watched career pages (first page of role links, up to 25 detail pages per site). On startup, 20 bundled Local discovery searches are added to the settings table idempotently; existing searches keep their order and wording, and the career-page watchlist is never touched.
 * **Not coverage controls:** keywords, weights, strictness and the tier-profile selector. They change scores, highlights, hide rules and what the dashboard displays, but they never change what is fetched. A profile switch is a read-time re-score; it does not trigger a scrape and does not rewrite the keyword table.
 * **Batch scope:** a Local run adds or refreshes the roles it returns. Rows from earlier Local runs that are still in SQLite remain visible with their original `batch_id`; a row returned again is re-stamped with the latest run.
@@ -241,6 +242,8 @@ If the endpoint is unreachable, the import fails with a provider-aware message. 
 | `/applied` | GET | Applied-jobs tracker page |
 | `/hidden` | GET | Dismissed-jobs tracker page |
 | `/api/jobs` | GET | Scored jobs as JSON, excluding applied/hidden postings. Scores are recomputed on read under each scope's active profile and include `profile_id`, `profileName`, `batch_id`, `fetched_under_profile` and `scored_at` |
+| `/api/hn` | GET | Cached Hacker News snapshot metadata: thread id/title/link, fetch time, role count, freshness, cache age limit and crawl-delay. The roles themselves are Global rows |
+| `/api/hn/refresh` | POST | Start a manual HN snapshot refresh in the background. New roles appear on the next Global run; there is no scheduled polling |
 | `/api/export` | POST | `{"format": "json"\|"docx", "scope": "global"\|"local", "strictness": "...", "sort": "...", "highlight_keywords": [...], "jobs": [...]}` — download the roles currently shown, with descriptions, matches, red flags, fitting highlight keywords and per-result profile/batch metadata |
 | `/api/keywords` | GET | Highlight and hide keywords for both scopes, each with enabled state and weight group. Top-level `focus` and `exclude` mirror Global |
 | `/api/keywords/add` | POST | `{"type": "focus"\|"exclude"\|"score", "value": "...", "scope": "global"\|"local", "weight_group": "core_skills"\|...}` |
@@ -279,6 +282,7 @@ If the endpoint is unreachable, the import fails with a provider-aware message. 
 | `settings` | `key` (primary key), `value` (JSON), `updated_at` — shared scoring weights, `keyword_workspace_version`, `active_profile`, `latest_batch`, candidate profile and watched local sources |
 | `jobs` | `id`, `title`, `company`, `location`, `url` (unique), `description`, `source`, `score`, `matches`, `redflags`, `teaser`, `fetched_at`, `batch_id`, `fetched_under_profile`, `origin` |
 | `batch_stats` | `batch_id`, `source` (primary key together), `fetched`, `kept`, `strict`, `redflag`, `below10`, `error`, `created_at` — per-source run table; re-running a batch id replaces its rows |
+| `hn_snapshots` | `thread_id` (primary key), `title`, `thread_url`, `fetched_at`, `job_count`, `jobs_json` — one cached parse per monthly Hacker News thread; older snapshots remain for inspection |
 | `local_detail_cache` | `url` (primary key), `description`, `status` (`ok`/`failed`), `fetched_at` - attempted JobsInKenya detail URLs are never refetched |
 | `decisions` | `job_key` (primary key), `status` (`applied`/`dismissed`), `reason`, `note`, `title`, `company`, `location`, `url`, `source`, `score`, `profile_name`, `applied_at`, `created_at`, `updated_at` |
 
@@ -297,7 +301,7 @@ Decision snapshots (title, company, score, profile name, etc.) are stored alongs
 * `output/dashboard.html` is regenerated from the database on startup and whenever the dashboard is rebuilt. It is safe to delete.
 * Android signing material (`*.keystore`, `keystore.properties`) and `android/app/build/` are gitignored. Never commit or force-add them.
 
-**Third-party listings:** Global roles come from public Jobicy, Himalayas, Remote OK, Working Nomads and We Work Remotely endpoints plus seeded company ATS boards (Ashby, Greenhouse and Lever). J-Search stores and displays them only on your machine, keeps the source name and home-page link visible in the dashboard footer, and links every card to the original posting. It does not republish or redistribute listings, and it never fetches an application page. Source terms, robots rules, attribution requirements and removal reasons are recorded in [`docs/SOURCES.md`](docs/SOURCES.md).
+**Third-party listings:** Global roles come from public Jobicy, Himalayas, Remote OK, Working Nomads and We Work Remotely endpoints, seeded company ATS boards (Ashby, Greenhouse and Lever), and the public Hacker News “Who is hiring?” threads via Algolia. J-Search stores and displays them only on your machine, keeps the source name and home-page link visible in the dashboard footer, and links every card to the original posting. It does not republish or redistribute listings, and it never fetches an application page. Source terms, robots rules, attribution requirements and removal reasons are recorded in [`docs/SOURCES.md`](docs/SOURCES.md).
 
 The `data/` and `output/` directories are created automatically on first run, so a fresh clone works without them. Keep any database backups outside the repository.
 
@@ -361,6 +365,7 @@ Node.js 18 or newer is required. The build writes fixed-name assets (`app.js`, `
 │   ├── fetch_live_jobs.py           # Global API sources
 │   ├── fetch_rss_jobs.py            # Global RSS feeds
 │   ├── fetch_ats_jobs.py            # Seeded company ATS boards (Ashby/Greenhouse/Lever)
+│   ├── fetch_hn_jobs.py             # Cached Hacker News “Who is hiring?” snapshots
 │   ├── fetch_report.py              # Per-source fetch counters for the run table
 │   ├── fetch_local_merchants.py     # Local Kenyan board scrapers
 │   ├── fetch_career_sites.py        # Watched career pages and short-link resolution
@@ -372,6 +377,7 @@ Node.js 18 or newer is required. The build writes fixed-name assets (`app.js`, `
 │   ├── test_profile_metadata.py      # Migration backup, batch/profile metadata and read-time re-score
 │   ├── test_observability.py         # Run-table counts, WWR dates/dedupe and failure isolation
 │   ├── test_ats_jobs.py              # ATS board mapping, title filters, pacing and origin persistence
+│   ├── test_hn_jobs.py               # HN comment parsing, snapshot cache, fallback and crawl delay
 │   ├── test_cv_import.py            # PDF/DOCX/TXT extraction and limit tests
 │   ├── test_env.py                  # .env parsing and precedence tests
 │   ├── test_llm_client.py           # Config redaction and model error tests
