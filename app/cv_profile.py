@@ -16,6 +16,7 @@ from . import llm_client
 from .job_dashboard import (
     DEFAULT_SCORING_CONFIG,
     PROFILE_FIELDS,
+    PROFILE_INTAKE_LIMITS,
     normalize_scoring_profile,
 )
 
@@ -302,6 +303,20 @@ def _preference_tokens(text, taxonomy):
     return tokens
 
 
+def _cap_intake_lists(profile):
+    """Apply the review-gate caps to a CV/LLM proposal.
+
+    Scoring paths deliberately allow up to 300 terms per group; proposals are
+    capped at the legacy 60/40 intake limits so a CV import cannot silently
+    replace a large Custom workspace with an unreviewed tail.
+    """
+    for field, limit in PROFILE_INTAKE_LIMITS.items():
+        values = profile.get(field)
+        if isinstance(values, (list, tuple)):
+            profile[field] = list(values)[:limit]
+    return profile
+
+
 def build_proposal(analysis, preferences="", current_profile=None,
                    current_focus=None, current_exclude=None,
                    reason_counts=None):
@@ -372,6 +387,7 @@ def build_proposal(analysis, preferences="", current_profile=None,
             "Review that list before applying."
         )
 
+    _cap_intake_lists(profile)
     return {
         "profile": profile,
         "focus": focus,
@@ -404,11 +420,15 @@ def clean_keyword_list(values, limit=MAX_KEYWORDS):
 
 
 def clean_profile(profile):
-    """Return a full profile, filling missing fields from the defaults."""
+    """Return a full profile, filling missing fields from the defaults.
+
+    This is the CV preview/apply intake gate, so it keeps the legacy 60/40
+    list caps even though the scoring path allows 300 terms per group.
+    """
     clean = normalize_scoring_profile(profile or {})
     for field in PROFILE_FIELDS:
         if field not in clean:
             value = DEFAULT_SCORING_CONFIG[field]
             clean[field] = list(value) if isinstance(value, list) else value
     clean["version"] = 1
-    return clean
+    return _cap_intake_lists(clean)

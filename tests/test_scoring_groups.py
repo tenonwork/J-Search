@@ -6,11 +6,13 @@ from pathlib import Path
 from app import tier_profiles
 from app.job_dashboard import (
     MAX_GROUP_TERMS,
+    MAX_KEYWORD_LENGTH,
     _matches_skill,
     body_text,
     get_scoring_config,
     job_text,
     normalize_group,
+    normalize_scoring_profile,
     passes_filters,
     score_job,
     title_text,
@@ -323,6 +325,70 @@ class V2ProfileTests(unittest.TestCase):
         self.assertEqual(group["weight"], -10)
         self.assertFalse(group["red_flag"])
         self.assertEqual(group["kind"], "dealbreaker")
+
+
+class CustomScoringLimitTests(unittest.TestCase):
+    def test_custom_scoring_allows_300_terms_and_60_character_keywords(self):
+        values = [
+            "x" * MAX_KEYWORD_LENGTH,
+            "y" * (MAX_KEYWORD_LENGTH + 1),
+        ] + [f"term {index}" for index in range(MAX_GROUP_TERMS + 25)]
+        clean = normalize_scoring_profile({"core_skills": values})
+
+        self.assertEqual(len(clean["core_skills"]), MAX_GROUP_TERMS)
+        self.assertEqual(clean["core_skills"][0], "x" * MAX_KEYWORD_LENGTH)
+        self.assertNotIn("y" * (MAX_KEYWORD_LENGTH + 1), clean["core_skills"])
+
+    def test_hundred_term_core_list_scores_all_terms(self):
+        terms = [f"skill {index:03d}" for index in range(100)]
+        config = get_scoring_config("balanced", {
+            "core_skills": terms,
+            "core_weight": 1,
+            "ai_skills": [],
+            "good_matches": [],
+            "pos_skills": [],
+            "dealbreakers": [],
+        })
+
+        core = next(group for group in config["groups"] if group["name"] == "Core skills")
+        self.assertEqual(len(core["keywords"]), 100)
+        score, matches, flags = score_job(
+            _job("Coordinator", " ".join(terms)), config
+        )
+        self.assertEqual(score, 100)
+        self.assertEqual(matches, terms)
+        self.assertEqual(flags, [])
+
+    def test_senior_staff_and_phd_fire_from_custom_beyond_the_old_cap(self):
+        filler = [f"filler role {index:03d}" for index in range(50)]
+        config = get_scoring_config("balanced", {
+            "core_skills": [],
+            "core_weight": 0,
+            "ai_skills": [],
+            "ai_weight": 0,
+            "good_matches": [],
+            "good_weight": 0,
+            "pos_skills": [],
+            "pos_weight": 0,
+            "dealbreakers": filler + ["senior", "staff", "phd"],
+            "dealbreaker_weight": -30,
+        })
+
+        group = next(
+            item for item in config["groups"] if item["kind"] == "dealbreaker"
+        )
+        self.assertEqual(len(group["keywords"]), 53)
+        cases = (
+            ("senior", "Senior Engineer", ""),
+            ("staff", "Staff Engineer", ""),
+            ("phd", "Coordinator", "phd required"),
+        )
+        for term, title, desc in cases:
+            score, _matches, flags = score_job(
+                _job(title, desc, source="global"), config
+            )
+            self.assertEqual(score, -30, term)
+            self.assertIn(term, flags, term)
 
 
 if __name__ == "__main__":

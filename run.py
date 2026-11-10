@@ -30,7 +30,7 @@ from fetchers.fetch_rss_jobs import get_rss_remote_jobs, without_global_noise
 from app.job_dashboard import (
     build_dashboard, get_scoring_config, score_job, _is_blocked, _matches_skill,
     job_key, job_text, passes_filters, merge_weight_overrides,
-    profile_from_config, weights_view, WEIGHT_FIELDS,
+    normalize_scoring_profile, profile_from_config, weights_view, WEIGHT_FIELDS,
 )
 from app.applied_page import build_decisions_page
 from app.env import load_dotenv
@@ -211,14 +211,19 @@ def _set_custom_profile(scopes):
 
 
 def _profile_for_scope(scope):
-    """Shared weights plus the enabled keyword lists for one source."""
+    """Shared weights plus the enabled keyword lists for one source.
+
+    This is a scoring path, so it uses the v2 limits (300 terms per group and
+    60 characters per keyword). The smaller legacy caps belong to the CV/LLM
+    proposal intake, not to reading the Custom workspace.
+    """
     _ensure_scoring_profile()
     profile = dict(_scoring_profile or {})
     try:
         profile.update(db.get_scoring_lists(scope))
     except Exception as e:
         print('[DB] Could not load keywords:', e)
-    return profile
+    return normalize_scoring_profile(profile)
 
 
 def _custom_config_for(scope, preset="balanced"):

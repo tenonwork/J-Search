@@ -157,6 +157,32 @@ class ProposalTests(unittest.TestCase):
         self.assertEqual(proposal['profile']['core_skills'][0], 'python')
         self.assertIn('python', proposal['focus'])
 
+    def test_intake_keeps_the_legacy_60_and_40_caps(self):
+        core = [f'core {index:03d}' for index in range(65)]
+        dealbreakers = [f'breaker {index:03d}' for index in range(45)]
+        profile = {
+            'core_skills': core,
+            'dealbreakers': dealbreakers,
+        }
+
+        cleaned = cv_profile.clean_profile(profile)
+        self.assertEqual(len(cleaned['core_skills']), 60)
+        self.assertEqual(len(cleaned['dealbreakers']), 40)
+        self.assertIn('core 059', cleaned['core_skills'])
+        self.assertNotIn('core 060', cleaned['core_skills'])
+        self.assertIn('breaker 039', cleaned['dealbreakers'])
+        self.assertNotIn('breaker 040', cleaned['dealbreakers'])
+
+        proposal = cv_profile.build_proposal(
+            {'skills': [], 'role_families': [], 'seniority': 'unknown',
+             'years_experience': None},
+            current_profile=profile,
+        )
+        self.assertEqual(len(proposal['profile']['core_skills']), 60)
+        self.assertEqual(len(proposal['profile']['dealbreakers']), 40)
+        self.assertIn('core 059', proposal['profile']['core_skills'])
+        self.assertNotIn('core 060', proposal['profile']['core_skills'])
+
 
 class WeightViewTests(unittest.TestCase):
     def test_view_exposes_every_weight_and_its_keywords(self):
@@ -394,6 +420,50 @@ class ScopedScoringTests(unittest.TestCase):
         job = {'title': 'Zebra Engineer', 'desc': ''}
         self.assertEqual(score_job(job, global_config)[0], 0)
         self.assertEqual(score_job(job, local_config)[0], 9)
+
+    def test_custom_scoring_keeps_100_core_terms_and_the_dealbreaker_tail(self):
+        core = ['k' * 60] + [f'skill {index:03d}' for index in range(99)]
+        filler = [f'filler role {index:03d}' for index in range(50)]
+        dealbreakers = filler + ['senior', 'staff', 'phd']
+        rows = [
+            {'value': term, 'weight_group': 'core_skills', 'type': 'score'}
+            for term in core
+        ] + [
+            {'value': term, 'weight_group': 'dealbreakers', 'type': 'exclude'}
+            for term in dealbreakers
+        ]
+        self.assertTrue(db.save_workspace(
+            {
+                'core_weight': 1,
+                'ai_weight': 0,
+                'good_weight': 0,
+                'pos_weight': 0,
+                'dealbreaker_weight': -30,
+            },
+            {'global': rows, 'local': []},
+        ))
+        db.set_active_profile_id('global', 'custom')
+        self.run._scoring_profile = db.get_scoring_profile()
+
+        profile = self.run._profile_for_scope('global')
+        self.assertEqual(len(profile['core_skills']), 100)
+        self.assertIn('k' * 60, profile['core_skills'])
+        self.assertEqual(len(profile['dealbreakers']), 53)
+
+        config = self.run._config_for('global')
+        score, matches, flags = score_job(
+            {'title': 'Coordinator', 'desc': ' '.join(core)}, config,
+        )
+        self.assertEqual(score, 100)
+        self.assertEqual(matches, core)
+        self.assertEqual(flags, [])
+
+        for term in ('senior', 'staff', 'phd'):
+            score, _matches, flags = score_job(
+                {'title': term.title() + ' Engineer', 'desc': ''}, config,
+            )
+            self.assertEqual(score, -30, term)
+            self.assertIn(term, flags, term)
 
 
 if __name__ == '__main__':

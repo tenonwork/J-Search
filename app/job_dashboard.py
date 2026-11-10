@@ -127,13 +127,23 @@ WEIGHT_GROUPS = (
 
 WEIGHT_FIELDS = tuple(group["key"] for group in WEIGHT_GROUPS)
 
-_PROFILE_LIST_FIELDS = {
+# Scoring-path limits. Custom flat lists and v2 named groups share these so a
+# long dealbreaker list is scored in full instead of silently losing its tail.
+MAX_KEYWORD_LENGTH = 60
+MAX_GROUP_TERMS = 300
+MAX_PROFILE_TERMS = MAX_GROUP_TERMS
+
+# The CV/LLM proposal and apply endpoints are review gates, so they keep the
+# smaller legacy intake caps. Scoring paths must not use this map.
+PROFILE_INTAKE_LIMITS = {
     "core_skills": 60,
     "ai_skills": 40,
     "good_matches": 40,
     "pos_skills": 40,
     "dealbreakers": 40,
 }
+
+_PROFILE_LIST_FIELDS = tuple(PROFILE_INTAKE_LIMITS)
 
 _PROFILE_WEIGHT_RANGES = {
     "core_weight": (0, 100),
@@ -145,7 +155,6 @@ _PROFILE_WEIGHT_RANGES = {
 
 # Every scoring group is matched against one of these slices of a posting.
 GROUP_SCOPES = ("title", "body", "both")
-MAX_GROUP_TERMS = 300
 MAX_GROUP_NAME_LENGTH = 80
 
 _LEGACY_POSITIVE_GROUPS = (
@@ -161,7 +170,7 @@ def _normalise_term(value):
     if not isinstance(value, str):
         return ""
     value = " ".join(value.lower().split()).strip(" ,;:")
-    if not value or len(value) > 60:
+    if not value or len(value) > MAX_KEYWORD_LENGTH:
         return ""
     return value
 
@@ -325,7 +334,7 @@ def normalize_scoring_profile(profile):
         return {}
 
     clean = {}
-    for field, limit in _PROFILE_LIST_FIELDS.items():
+    for field in _PROFILE_LIST_FIELDS:
         if field not in profile:
             continue
         values = profile[field]
@@ -337,11 +346,11 @@ def normalize_scoring_profile(profile):
             if not isinstance(value, str):
                 continue
             value = " ".join(value.lower().split()).strip(" ,;:")
-            if not value or len(value) > 60 or value in seen:
+            if not value or len(value) > MAX_KEYWORD_LENGTH or value in seen:
                 continue
             seen.add(value)
             out.append(value)
-            if len(out) >= limit:
+            if len(out) >= MAX_PROFILE_TERMS:
                 break
         clean[field] = out
 
