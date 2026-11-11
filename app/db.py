@@ -484,6 +484,8 @@ def init_db():
         strict INTEGER NOT NULL DEFAULT 0,
         redflag INTEGER NOT NULL DEFAULT 0,
         below10 INTEGER NOT NULL DEFAULT 0,
+        dropped_expired INTEGER NOT NULL DEFAULT 0,
+        dropped_age INTEGER NOT NULL DEFAULT 0,
         error TEXT NOT NULL DEFAULT '',
         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
         PRIMARY KEY(batch_id, source)
@@ -522,6 +524,20 @@ def init_db():
         c.execute("ALTER TABLE jobs ADD COLUMN posted_at TEXT NOT NULL DEFAULT ''")
     if 'expires_at' not in job_columns:
         c.execute("ALTER TABLE jobs ADD COLUMN expires_at TEXT NOT NULL DEFAULT ''")
+    stats_columns = {
+        row['name']
+        for row in c.execute('PRAGMA table_info(batch_stats)').fetchall()
+    }
+    if 'dropped_expired' not in stats_columns:
+        c.execute(
+            'ALTER TABLE batch_stats '
+            'ADD COLUMN dropped_expired INTEGER NOT NULL DEFAULT 0'
+        )
+    if 'dropped_age' not in stats_columns:
+        c.execute(
+            'ALTER TABLE batch_stats '
+            'ADD COLUMN dropped_age INTEGER NOT NULL DEFAULT 0'
+        )
     decision_columns = {row['name'] for row in c.execute('PRAGMA table_info(decisions)').fetchall()}
     if 'profile_name' not in decision_columns:
         c.execute("ALTER TABLE decisions ADD COLUMN profile_name TEXT NOT NULL DEFAULT ''")
@@ -893,11 +909,14 @@ def save_batch_stats(batch_id, rows):
         if not source:
             continue
         c.execute('''INSERT OR REPLACE INTO batch_stats(
-                batch_id, source, fetched, kept, strict, redflag, below10, error)
-            VALUES(?,?,?,?,?,?,?,?)''',
+                batch_id, source, fetched, kept, strict, redflag, below10,
+                dropped_expired, dropped_age, error)
+            VALUES(?,?,?,?,?,?,?,?,?,?)''',
             (batch_id, source, _stat_int(row.get("fetched")),
              _stat_int(row.get("kept")), _stat_int(row.get("strict")),
              _stat_int(row.get("redflag")), _stat_int(row.get("below10")),
+             _stat_int(row.get("dropped_expired")),
+             _stat_int(row.get("dropped_age")),
              str(row.get("error") or "")))
         saved += 1
     conn.commit()
@@ -912,11 +931,13 @@ def get_batch_stats(batch_id=None):
     c = conn.cursor()
     if batch_id:
         c.execute('''SELECT batch_id, source, fetched, kept, strict, redflag,
-                below10, error, created_at FROM batch_stats
+                below10, dropped_expired, dropped_age, error, created_at
+            FROM batch_stats
             WHERE batch_id=? ORDER BY source''', (batch_id,))
     else:
         c.execute('''SELECT batch_id, source, fetched, kept, strict, redflag,
-                below10, error, created_at FROM batch_stats
+                below10, dropped_expired, dropped_age, error, created_at
+            FROM batch_stats
             ORDER BY batch_id DESC, source''')
     rows = [dict(row) for row in c.fetchall()]
     conn.close()

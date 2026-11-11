@@ -238,6 +238,60 @@ class StoreBatchAllSourceShapesTests(unittest.TestCase):
         for origin in by_origin:
             self.assertIn(origin, table)
 
+    def test_run_table_reports_per_source_dropped_counts(self):
+        jobs = [
+            {
+                'title': 'Fresh', 'company': 'Acme', 'location': 'Remote',
+                'url': 'https://example.com/fresh', 'desc': 'Build things.',
+                'origin': 'jobicy',
+                'posted_at': '2026-11-10T00:00:00+00:00',
+            },
+            {
+                'title': 'Expired', 'company': 'Acme', 'location': 'Remote',
+                'url': 'https://example.com/expired', 'desc': 'Build things.',
+                'origin': 'jobicy',
+                'expires_at': '2020-01-01T00:00:00+00:00',
+            },
+            {
+                'title': 'Old', 'company': 'Acme', 'location': 'Remote',
+                'url': 'https://example.com/old', 'desc': 'Build things.',
+                'origin': 'jobicy',
+                'posted_at': '2020-01-01T00:00:00+00:00',
+            },
+        ]
+        stored = run._store_batch(
+            jobs, 'global',
+            fetch_stats={
+                'jobicy': {'source': 'jobicy', 'fetched': 3, 'error': ''},
+            },
+        )
+
+        self.assertEqual(len(stored), 1)
+        row = db.get_batch_stats(stored[0]['batch_id'])[0]
+        self.assertEqual(row['fetched'], 3)
+        self.assertEqual(row['dropped_expired'], 1)
+        self.assertEqual(row['dropped_age'], 1)
+        self.assertEqual(row['kept'], 1)
+
+    def test_run_table_prints_when_save_jobs_fails(self):
+        jobs = freshness.filter_fresh_jobs(
+            _source_jobs(), now=NOW, age_cap=False,
+        )
+        buffer = StringIO()
+        with mock.patch.object(
+            run.db, 'save_jobs', side_effect=RuntimeError('disk full'),
+        ), redirect_stdout(buffer):
+            with self.assertRaises(RuntimeError):
+                run._store_batch(
+                    jobs, 'global', fetch_stats=_pipeline_fetch_stats(),
+                )
+
+        output = buffer.getvalue()
+        self.assertIn('Run table', output)
+        self.assertIn('drop-exp', output)
+        self.assertIn('drop-age', output)
+        self.assertIn('remoteok', output)
+
     def test_flat_hn_stats_degrade_safely_instead_of_aborting_the_store(self):
         jobs = freshness.filter_fresh_jobs(
             _source_jobs(), now=NOW, age_cap=False,

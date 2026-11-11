@@ -48,7 +48,7 @@ from app.job_dashboard import (
 from app.applied_page import build_decisions_page
 from app.env import load_dotenv
 from app.normalization import normalize_job
-from app.paths import DASHBOARD_PATH, DASHBOARD_STATIC_DIR
+from app.paths import DASHBOARD_PATH, DASHBOARD_STATIC_DIR, FAILED_BATCH_DIR
 from app import cv_import, cv_profile, db, export_results, freshness, llm_client, location_rank, tier_profiles
 
 # A server started with redirected stdin would otherwise block-buffer the
@@ -448,12 +448,37 @@ def _start_hn_refresh():
     return True
 
 
-def _fresh_jobs(jobs, label, log=True):
-    """Apply source expiry and the optional age cap, with a one-line log."""
-    kept, stats = freshness.filter_fresh_jobs(jobs, return_stats=True)
+def _fresh_jobs_with_report(jobs, label, log=True):
+    """Filter stale jobs and count drops per origin for the run table."""
+    now = datetime.now(timezone.utc)
+    age_cap = freshness.age_cap_enabled()
+    kept, stats = freshness.filter_fresh_jobs(
+        jobs, now=now, age_cap=age_cap, return_stats=True,
+    )
     dropped = freshness.summary(stats)
     if dropped and log:
         print('[Freshness] ' + label + ': dropped ' + dropped + '.')
+
+    kept_ids = {id(job) for job in kept}
+    by_origin = {}
+    for job in jobs or []:
+        origin = str(job.get('origin') or 'unknown')
+        counts = by_origin.setdefault(origin, {
+            'expired': 0,
+            'older_than_45_days': 0,
+            'undated_older_than_30_days': 0,
+        })
+        if id(job) in kept_ids:
+            continue
+        reason = freshness.drop_reason(job, now=now, age_cap=age_cap)
+        if reason in counts:
+            counts[reason] += 1
+    return kept, by_origin, stats
+
+
+def _fresh_jobs(jobs, label, log=True):
+    """Apply source expiry and the optional age cap, with a one-line log."""
+    kept, _by_origin, _stats = _fresh_jobs_with_report(jobs, label, log=log)
     return kept
 
 
@@ -821,7 +846,60 @@ def _log_store_failure(scope, exc, jobs, fetch_stats=None):
                 )
 
 
-def _build_batch_stats(scored, fetch_stats, strict_min):
+def _dump_failed_batch(source, jobs, error, fetch_stats=None):
+    """Write a failed fetch to ``data/failed_batches`` and return the path."""
+    FAILED_BATCH_DIR.mkdir(parents=True, exist_ok=True)
+    stamp = datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%S%fZ')
+    scope = ''.join(
+        char for char in str(source or 'batch').lower()
+        if char.isalnum() or char in '-_'
+    ) or 'batch'
+    path = FAILED_BATCH_DIR / (stamp + '-' + scope + '.json')
+    payload = {
+        'scope': source,
+        'saved_at': datetime.now(timezone.utc).replace(microsecond=0).isoformat(),
+        'error': str(error),
+        'job_count': len(jobs or []),
+        'jobs': list(jobs or []),
+        'fetch_stats': fetch_stats or {},
+    }
+    path.write_text(
+        json.dumps(payload, ensure_ascii=False, indent=2, default=str),
+        encoding='utf-8',
+    )
+    print('[DB] Fetched jobs saved to ' + str(path), flush=True)
+    return path
+
+
+def _abort_failed_run(source, path=None):
+    """End with a non-zero status; a failed batch must never look successful."""
+    location = str(path) if path else 'the failed-batch file (write also failed)'
+    print(
+        '[DB] Aborting the ' + str(source) + ' run; the fetch is preserved in '
+        + location + '.',
+        flush=True,
+    )
+    if threading.current_thread() is threading.main_thread():
+        raise SystemExit(1)
+    os._exit(1)
+
+
+def _store_or_abort(jobs, source, fetch_stats=None):
+    """Store one batch, or dump the fetch and terminate on a storage failure."""
+    try:
+        return _store_batch(jobs, source, fetch_stats=fetch_stats)
+    except Exception as exc:
+        _log_store_failure(source.title(), exc, jobs, fetch_stats)
+        try:
+            path = _dump_failed_batch(source, jobs, exc, fetch_stats)
+        except Exception as dump_exc:
+            print('[DB] Could not write the failed-batch file:', dump_exc, flush=True)
+            path = None
+        _abort_failed_run(source, path)
+        raise
+
+
+def _build_batch_stats(scored, fetch_stats, strict_min, fresh_by_origin=None):
     """One run-table row per source for the stored batch.
 
     ``fetched`` comes from the fetcher's raw item count. The remaining counts
@@ -829,6 +907,16 @@ def _build_batch_stats(scored, fetch_stats, strict_min):
     dashboard can actually see. Jobs from an unlabelled origin still get a
     row instead of being silently dropped from the table.
     """
+    fresh_by_origin = fresh_by_origin or {}
+
+    def _fresh_counts(origin):
+        counts = fresh_by_origin.get(origin) or {}
+        return (
+            counts.get('expired', 0),
+            counts.get('older_than_45_days', 0)
+            + counts.get('undated_older_than_30_days', 0),
+        )
+
     rows = {}
     for source, stats in (fetch_stats or {}).items():
         if not isinstance(stats, dict):
@@ -837,6 +925,7 @@ def _build_batch_stats(scored, fetch_stats, strict_min):
                 + ': expected a dict, got ' + type(stats).__name__ + '.'
             )
             continue
+        expired, aged = _fresh_counts(source)
         rows[source] = {
             'source': source,
             'fetched': stats.get('fetched', 0),
@@ -844,6 +933,8 @@ def _build_batch_stats(scored, fetch_stats, strict_min):
             'strict': 0,
             'redflag': 0,
             'below10': 0,
+            'dropped_expired': expired,
+            'dropped_age': aged,
             'error': stats.get('error', '') or '',
         }
 
@@ -856,6 +947,8 @@ def _build_batch_stats(scored, fetch_stats, strict_min):
             'strict': 0,
             'redflag': 0,
             'below10': 0,
+            'dropped_expired': _fresh_counts(origin)[0],
+            'dropped_age': _fresh_counts(origin)[1],
             'error': '',
         })
         score = job.get('score') or 0
@@ -881,8 +974,8 @@ def _print_batch_stats(rows, batch_id=''):
     print()
     print(heading + ':')
     print(
-        f"    {'source':<16}{'fetched':>8}{'kept':>7}{'strict':>8}"
-        f"{'redflag':>9}{'<10':>6}  error"
+        f"    {'source':<16}{'fetched':>8}{'drop-exp':>9}{'drop-age':>9}"
+        f"{'kept':>7}{'strict':>8}{'redflag':>9}{'<10':>6}  error"
     )
     for row in rows:
         error = str(row.get('error') or '')
@@ -890,29 +983,40 @@ def _print_batch_stats(rows, batch_id=''):
             error = error[:97] + '...'
         print(
             f"    {str(row.get('source', '')):<16}"
-            f"{row.get('fetched', 0):>8}{row.get('kept', 0):>7}"
-            f"{row.get('strict', 0):>8}{row.get('redflag', 0):>9}"
-            f"{row.get('below10', 0):>6}  {error}"
+            f"{row.get('fetched', 0):>8}"
+            f"{row.get('dropped_expired', 0):>9}"
+            f"{row.get('dropped_age', 0):>9}"
+            f"{row.get('kept', 0):>7}{row.get('strict', 0):>8}"
+            f"{row.get('redflag', 0):>9}{row.get('below10', 0):>6}  {error}"
         )
 
 
 def _store_batch(jobs, source, fetch_stats=None):
     """Score, store and stamp one run's jobs with a fresh batch id."""
     batch_id = db.new_batch_id()
-    jobs = _fresh_jobs(jobs, source.title() + ' fetch')
+    jobs, fresh_by_origin, _fresh_stats = _fresh_jobs_with_report(
+        jobs, source.title() + ' fetch',
+    )
     config = _config_for(source)
     profile_id = config.get('profile_id') or 'custom'
     scored = _score_for_storage(jobs, source, batch_id, profile_id)
-    db.save_jobs(scored, source, batch_id=batch_id, profile_id=profile_id)
-    db.set_latest_batch(source, batch_id)
+    rows = None
     if fetch_stats is not None:
         strict_min = _config_for(source, 'strict').get('min_score_remote', 10)
-        rows = _build_batch_stats(scored, fetch_stats, strict_min)
-        try:
-            db.save_batch_stats(batch_id, rows)
-        except Exception as exc:
-            print('[DB] Could not store the run table:', exc)
-        _print_batch_stats(rows, batch_id)
+        rows = _build_batch_stats(
+            scored, fetch_stats, strict_min, fresh_by_origin,
+        )
+    try:
+        db.save_jobs(scored, source, batch_id=batch_id, profile_id=profile_id)
+        db.set_latest_batch(source, batch_id)
+        if rows is not None:
+            try:
+                db.save_batch_stats(batch_id, rows)
+            except Exception as exc:
+                print('[DB] Could not store the run table:', exc)
+    finally:
+        if rows is not None:
+            _print_batch_stats(rows, batch_id)
     return scored
 
 
@@ -933,13 +1037,8 @@ def run_pipeline_global():
         all_remote_combined = remote_jobs + rss_jobs + ats_jobs + hn_jobs
         all_remote = without_global_noise(_deduplicate_jobs(all_remote_combined))
         _global_jobs = all_remote
-        try:
-            _global_jobs = _store_batch(
-                all_remote, 'global', fetch_stats=fetch_stats
-            )
-            db.delete_jobs_not_in('global', [job.get('url') for job in _global_jobs])
-        except Exception as exc:
-            _log_store_failure('Global', exc, all_remote, fetch_stats)
+        _global_jobs = _store_or_abort(all_remote, 'global', fetch_stats)
+        db.delete_jobs_not_in('global', [job.get('url') for job in _global_jobs])
 
         print()
         print(f"  Global jobs fetched : {len(_global_jobs)} (unique)")
@@ -961,10 +1060,7 @@ def run_pipeline_local():
         local_leads = _fetch_local_jobs()
         all_local = _deduplicate_jobs(local_leads)
         _local_jobs = all_local
-        try:
-            _local_jobs = _store_batch(all_local, 'local')
-        except Exception as exc:
-            _log_store_failure('Local', exc, all_local)
+        _local_jobs = _store_or_abort(all_local, 'local')
 
         print()
         print(f"  Local jobs fetched : {len(_local_jobs)} (unique)")
@@ -995,16 +1091,9 @@ def run_pipeline_all():
         all_local = _deduplicate_jobs(local_leads)
         _global_jobs = all_remote
         _local_jobs = all_local
-        try:
-            _global_jobs = _store_batch(
-                all_remote, 'global', fetch_stats=fetch_stats
-            )
-            db.delete_jobs_not_in('global', [job.get('url') for job in _global_jobs])
-            _local_jobs = _store_batch(all_local, 'local')
-        except Exception as exc:
-            _log_store_failure(
-                'All', exc, list(all_remote) + list(all_local), fetch_stats
-            )
+        _global_jobs = _store_or_abort(all_remote, 'global', fetch_stats)
+        db.delete_jobs_not_in('global', [job.get('url') for job in _global_jobs])
+        _local_jobs = _store_or_abort(all_local, 'local')
 
         print()
         print(f"  Global jobs fetched : {len(_global_jobs)} (unique)")

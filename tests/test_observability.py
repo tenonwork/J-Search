@@ -4,6 +4,7 @@ from contextlib import redirect_stdout
 from io import StringIO
 from pathlib import Path
 from unittest.mock import patch
+import sqlite3
 
 from app import db
 from fetchers import fetch_live_jobs as live
@@ -78,6 +79,8 @@ class BatchStatsTests(unittest.TestCase):
                 "strict": 2,
                 "redflag": 1,
                 "below10": 3,
+                "dropped_expired": 4,
+                "dropped_age": 7,
                 "error": "",
             },
             {
@@ -99,7 +102,11 @@ class BatchStatsTests(unittest.TestCase):
         self.assertEqual(rows["jobicy"]["strict"], 2)
         self.assertEqual(rows["jobicy"]["redflag"], 1)
         self.assertEqual(rows["jobicy"]["below10"], 3)
+        self.assertEqual(rows["jobicy"]["dropped_expired"], 4)
+        self.assertEqual(rows["jobicy"]["dropped_age"], 7)
         self.assertEqual(rows["remoteok"]["error"], "HTTP 500")
+        self.assertEqual(rows["remoteok"]["dropped_expired"], 0)
+        self.assertEqual(rows["remoteok"]["dropped_age"], 0)
 
         db.save_batch_stats("batch-one", [{
             "source": "jobicy",
@@ -117,6 +124,34 @@ class BatchStatsTests(unittest.TestCase):
         db.save_batch_stats("batch-b", [{"source": "jobicy", "fetched": 2}])
         rows = db.get_batch_stats()
         self.assertEqual([row["batch_id"] for row in rows], ["batch-b", "batch-a"])
+
+    def test_old_batch_stats_table_gets_additive_freshness_columns(self):
+        conn = sqlite3.connect(db.DB_PATH)
+        conn.execute('DROP TABLE batch_stats')
+        conn.execute('''CREATE TABLE batch_stats(
+            batch_id TEXT NOT NULL,
+            source TEXT NOT NULL,
+            fetched INTEGER NOT NULL DEFAULT 0,
+            kept INTEGER NOT NULL DEFAULT 0,
+            strict INTEGER NOT NULL DEFAULT 0,
+            redflag INTEGER NOT NULL DEFAULT 0,
+            below10 INTEGER NOT NULL DEFAULT 0,
+            error TEXT NOT NULL DEFAULT '',
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            PRIMARY KEY(batch_id, source)
+        )''')
+        conn.commit()
+        conn.close()
+
+        db.init_db()
+
+        conn = sqlite3.connect(db.DB_PATH)
+        columns = {
+            row[1] for row in conn.execute('PRAGMA table_info(batch_stats)')
+        }
+        conn.close()
+        self.assertIn('dropped_expired', columns)
+        self.assertIn('dropped_age', columns)
 
 
 class LiveStatsTests(unittest.TestCase):
@@ -157,13 +192,24 @@ class BuildBatchStatsTests(unittest.TestCase):
         }
         rows = {
             row["source"]: row
-            for row in _build_batch_stats(scored, fetch_stats, strict_min=10)
+            for row in _build_batch_stats(
+                scored, fetch_stats, strict_min=10,
+                fresh_by_origin={
+                    "jobicy": {
+                        "expired": 2,
+                        "older_than_45_days": 3,
+                        "undated_older_than_30_days": 1,
+                    },
+                },
+            )
         }
         self.assertEqual(rows["jobicy"]["fetched"], 50)
         self.assertEqual(rows["jobicy"]["kept"], 3)
         self.assertEqual(rows["jobicy"]["strict"], 1)
         self.assertEqual(rows["jobicy"]["redflag"], 1)
         self.assertEqual(rows["jobicy"]["below10"], 1)
+        self.assertEqual(rows["jobicy"]["dropped_expired"], 2)
+        self.assertEqual(rows["jobicy"]["dropped_age"], 4)
         self.assertEqual(rows["weworkremotely"]["kept"], 1)
         self.assertEqual(rows["weworkremotely"]["strict"], 1)
         self.assertEqual(rows["remoteok"]["kept"], 0)
