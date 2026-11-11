@@ -1,5 +1,7 @@
 import tempfile
 import unittest
+from contextlib import redirect_stdout
+from io import StringIO
 from pathlib import Path
 from unittest.mock import patch
 
@@ -7,7 +9,7 @@ from app import db
 from fetchers import fetch_live_jobs as live
 from fetchers import fetch_rss_jobs as rss
 from fetchers.fetch_report import SourceReport
-from run import _build_batch_stats
+from run import _build_batch_stats, _log_store_failure
 
 
 FEED_XML = b"""<?xml version="1.0" encoding="UTF-8"?>
@@ -166,6 +168,53 @@ class BuildBatchStatsTests(unittest.TestCase):
         self.assertEqual(rows["weworkremotely"]["strict"], 1)
         self.assertEqual(rows["remoteok"]["kept"], 0)
         self.assertEqual(rows["remoteok"]["error"], "HTTP 500")
+
+
+class StoreFailureDiagnosticsTests(unittest.TestCase):
+    def _capture(self, jobs, fetch_stats):
+        buffer = StringIO()
+        try:
+            raise AttributeError("'str' object has no attribute 'get'")
+        except AttributeError as exc:
+            with redirect_stdout(buffer):
+                _log_store_failure('Global', exc, jobs, fetch_stats)
+        return buffer.getvalue()
+
+    def test_traceback_and_malformed_stats_entry_are_logged(self):
+        jobs = [{
+            'origin': 'jobicy', 'title': 'Engineer', 'score': 0,
+            'matches': [], 'redFlags': [],
+        }]
+        fetch_stats = {
+            'jobicy': {'fetched': 1, 'error': ''},
+            'source': 'hackernews',
+            'fetched': 210,
+            'error': '',
+        }
+        output = self._capture(jobs, fetch_stats)
+
+        self.assertIn('Traceback (most recent call last)', output)
+        self.assertIn('test_observability.py', output)
+        self.assertRegex(output, r'line \d+')
+        self.assertIn("AttributeError: 'str' object has no attribute 'get'", output)
+        self.assertIn('origins: jobicy=1', output)
+        self.assertIn("key='source' type=str", output)
+        self.assertIn(
+            "malformed stats entry: source='source' expected a dict",
+            output,
+        )
+
+    def test_malformed_job_field_names_the_source_and_field(self):
+        jobs = [{
+            'origin': 'ats:acme', 'title': 'Engineer', 'score': 0,
+            'matches': 'not-a-list', 'redFlags': [],
+        }]
+        output = self._capture(jobs, None)
+
+        self.assertIn(
+            "Malformed job field: source='ats:acme' field='matches' type=str",
+            output,
+        )
 
 
 class WeWorkRemotelyTests(unittest.TestCase):

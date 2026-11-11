@@ -16,6 +16,7 @@ import secrets
 import sys
 import threading
 import time
+import traceback
 import webbrowser
 from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -759,6 +760,67 @@ def _workspace_payload():
     }
 
 
+_STORE_TEXT_FIELDS = (
+    'title', 'company', 'location', 'url', 'desc', 'origin',
+    'posted_at', 'expires_at', 'batch_id', 'fetched_under_profile',
+)
+_STORE_LIST_FIELDS = ('matches', 'redFlags')
+
+
+def _log_store_failure(scope, exc, jobs, fetch_stats=None):
+    """Print a full traceback plus the job and stats shapes at the failure.
+
+    The batch handler used to print only ``str(exc)``, which hid the file,
+    line and which source supplied a malformed value. This keeps the original
+    exception first, then names malformed job fields and non-dict fetch_stats
+    entries so a future storage failure is diagnosable from the terminal log.
+    """
+    print('[DB] Could not store the ' + scope + ' batch:', exc)
+    traceback.print_exc(file=sys.stdout)
+
+    origins = {}
+    malformed = []
+    for job in jobs or []:
+        if not isinstance(job, dict):
+            malformed.append(('unknown', '<job>', type(job).__name__))
+            continue
+        origin = str(job.get('origin') or 'unknown')
+        origins[origin] = origins.get(origin, 0) + 1
+        for field in _STORE_TEXT_FIELDS:
+            value = job.get(field)
+            if value is not None and not isinstance(value, str):
+                malformed.append((origin, field, type(value).__name__))
+        for field in _STORE_LIST_FIELDS:
+            value = job.get(field)
+            if value is not None and not isinstance(value, (list, tuple)):
+                malformed.append((origin, field, type(value).__name__))
+
+    print(
+        '[DB] Jobs: ' + str(sum(origins.values())) + '; origins: '
+        + (', '.join(name + '=' + str(count)
+                     for name, count in sorted(origins.items())) or 'none')
+    )
+    if malformed:
+        for origin, field, kind in malformed[:20]:
+            print(
+                '[DB] Malformed job field: source=' + repr(origin)
+                + ' field=' + repr(field) + ' type=' + kind
+            )
+    else:
+        print('[DB] No malformed job fields detected.')
+
+    if fetch_stats:
+        print('[DB] fetch_stats entries:')
+        for key, value in fetch_stats.items():
+            print('[DB]   key=' + repr(key) + ' type=' + type(value).__name__)
+            if not isinstance(value, dict):
+                print(
+                    '[DB]   ^ malformed stats entry: source=' + repr(key)
+                    + ' expected a dict, got ' + type(value).__name__
+                    + ' value=' + repr(value)
+                )
+
+
 def _build_batch_stats(scored, fetch_stats, strict_min):
     """One run-table row per source for the stored batch.
 
@@ -872,7 +934,7 @@ def run_pipeline_global():
             )
             db.delete_jobs_not_in('global', [job.get('url') for job in _global_jobs])
         except Exception as exc:
-            print('[DB] Could not store the Global batch:', exc)
+            _log_store_failure('Global', exc, all_remote, fetch_stats)
 
         print()
         print(f"  Global jobs fetched : {len(_global_jobs)} (unique)")
@@ -897,7 +959,7 @@ def run_pipeline_local():
         try:
             _local_jobs = _store_batch(all_local, 'local')
         except Exception as exc:
-            print('[DB] Could not store the Local batch:', exc)
+            _log_store_failure('Local', exc, all_local)
 
         print()
         print(f"  Local jobs fetched : {len(_local_jobs)} (unique)")
@@ -935,7 +997,9 @@ def run_pipeline_all():
             db.delete_jobs_not_in('global', [job.get('url') for job in _global_jobs])
             _local_jobs = _store_batch(all_local, 'local')
         except Exception as exc:
-            print('[DB] Could not store the scrape batch:', exc)
+            _log_store_failure(
+                'All', exc, list(all_remote) + list(all_local), fetch_stats
+            )
 
         print()
         print(f"  Global jobs fetched : {len(_global_jobs)} (unique)")
