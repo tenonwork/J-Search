@@ -233,6 +233,8 @@ class SnapshotCacheTests(unittest.TestCase):
 
         self.assertEqual(requester.calls, [])
         self.assertEqual([job["url"] for job in jobs], ["https://example.com/hn-1"])
+        self.assertEqual(set(stats), {hn.HN_ORIGIN})
+        stats = stats[hn.HN_ORIGIN]
         self.assertEqual(stats["fetched"], 1)
         self.assertEqual(stats["error"], "")
 
@@ -247,6 +249,7 @@ class SnapshotCacheTests(unittest.TestCase):
             jobs, stats = hn.get_hn_jobs(return_stats=True, requester=requester)
 
         self.assertEqual(len(requester.calls), 2)
+        stats = stats[hn.HN_ORIGIN]
         self.assertEqual(stats["error"], "")
         self.assertEqual(stats["fetched"], 2)
         self.assertEqual(len(jobs), 1)
@@ -279,6 +282,7 @@ class SnapshotCacheTests(unittest.TestCase):
 
         self.assertEqual([job["url"] for job in jobs],
                          ["https://example.com/hn-1"])
+        stats = stats[hn.HN_ORIGIN]
         self.assertEqual(stats["error"], "network disabled")
         self.assertEqual(stats["fetched"], 1)
 
@@ -286,7 +290,8 @@ class SnapshotCacheTests(unittest.TestCase):
         requester = FakeRequester()
         jobs, stats = hn.get_hn_jobs(return_stats=True, requester=requester)
         self.assertEqual(jobs, [])
-        self.assertEqual(stats["error"], "network disabled")
+        self.assertEqual(set(stats), {hn.HN_ORIGIN})
+        self.assertEqual(stats[hn.HN_ORIGIN]["error"], "network disabled")
 
 
 class RunPayloadTests(unittest.TestCase):

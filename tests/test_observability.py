@@ -169,6 +169,23 @@ class BuildBatchStatsTests(unittest.TestCase):
         self.assertEqual(rows["remoteok"]["kept"], 0)
         self.assertEqual(rows["remoteok"]["error"], "HTTP 500")
 
+    def test_non_dict_stats_entry_is_skipped_instead_of_crashing(self):
+        scored = [{"origin": "hn", "score": 12, "redFlags": []}]
+        buffer = StringIO()
+        with redirect_stdout(buffer):
+            rows = {
+                row["source"]: row
+                for row in _build_batch_stats(
+                    scored,
+                    {"source": "hn", "fetched": 210, "error": ""},
+                    strict_min=10,
+                )
+            }
+
+        self.assertIn("hn", rows)
+        self.assertEqual(rows["hn"]["kept"], 1)
+        self.assertIn("Ignoring malformed fetch stats", buffer.getvalue())
+
 
 class StoreFailureDiagnosticsTests(unittest.TestCase):
     def _capture(self, jobs, fetch_stats):

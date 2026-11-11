@@ -831,7 +831,12 @@ def _build_batch_stats(scored, fetch_stats, strict_min):
     """
     rows = {}
     for source, stats in (fetch_stats or {}).items():
-        stats = stats or {}
+        if not isinstance(stats, dict):
+            print(
+                '[DB] Ignoring malformed fetch stats for ' + repr(source)
+                + ': expected a dict, got ' + type(stats).__name__ + '.'
+            )
+            continue
         rows[source] = {
             'source': source,
             'fetched': stats.get('fetched', 0),

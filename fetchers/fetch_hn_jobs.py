@@ -398,7 +398,7 @@ def get_hn_jobs(return_stats=False, refresh=False, requester=None):
             + " (" + str(len(jobs)) + " roles, fetched "
             + str(snapshot.get("fetched_at") or "") + ")."
         )
-        return (jobs, stats) if return_stats else jobs
+        return (jobs, {HN_ORIGIN: stats}) if return_stats else jobs
 
     try:
         result = refresh_hn_snapshot(requester)
@@ -413,7 +413,7 @@ def get_hn_jobs(return_stats=False, refresh=False, requester=None):
         else:
             jobs = []
             print("[HN] Refresh failed with no cached snapshot:", exc)
-    return (jobs, stats) if return_stats else jobs
+    return (jobs, {HN_ORIGIN: stats}) if return_stats else jobs
 
 
 def main():
