@@ -129,6 +129,7 @@ Presets are applied in the browser by the strictness toggle. The server re-score
 * **Bounded matching** — explicit ASCII lookarounds prevent false positives such as `pos` matching *position*, *composition* or *repository*, and stop suffix leaks such as `5+ years` matching *15+ years*.
 * **Hard drop vs penalty** — Remote listings with any dealbreaker are removed under Strict/Balanced. Local listings are only penalised, because board titles are terse and often miss obvious keywords.
 * **Location rank, not a filter** — a structured location that names a known country or region and contains none of `Worldwide`, `Anywhere`, `Global`, `Africa`, `EMEA` or `Kenya` gets a read-time rank penalty of 20. The match score, score ring, export score and visibility stay unchanged; only Recommended and Lowest ordering use the rank. The card and detail drawer show a **Region-restricted** chip. Override the penalty with `JSEARCH_REGION_PENALTY` and the open-token list with a comma-separated `JSEARCH_REGION_OPEN_TOKENS`. The detector reads only the location string, matches a curated country/region/state list, and leaves city-only values such as `Greater Montreal Metropolitan Area` and time zones unflagged rather than guessing.
+* **Freshness** — a listing whose source-supplied `expires_at` has passed is always dropped, even when the age cap is off. The age cap also drops dated roles older than 45 days and undated roles whose first fetch is more than 30 days old. Set `JSEARCH_FRESHNESS_AGE_CAP=0` (or `false`, `no`, `off`) to keep old roles for inspection; expiry dropping stays active. `fetched_at` is preserved when a URL is fetched again, so it is the first-seen timestamp used by the undated rule.
 * **Blocklist** — Paywalled or gated hosts (`linkedin.com`, `glassdoor.com`, and similar listing sites) are dropped before rendering, regardless of score. Retired sources are not fetched. Arbeitnow is not fetched; it is a Europe-local board.
 
 ## Dashboard
@@ -281,7 +282,7 @@ If the endpoint is unreachable, the import fails with a provider-aware message. 
 | :-- | :-- |
 | `keywords` | `id`, `scope` (`global`/`local`), `value`, `weight_group` (one of the five groups, or empty), `type` (`focus`/`exclude`/`score`), `enabled` (1 = active, 0 = paused) — unique on `(scope, value)` |
 | `settings` | `key` (primary key), `value` (JSON), `updated_at` — shared scoring weights, `keyword_workspace_version`, `active_profile`, `latest_batch`, candidate profile and watched local sources |
-| `jobs` | `id`, `title`, `company`, `location`, `url` (unique), `description`, `source`, `score`, `matches`, `redflags`, `teaser`, `fetched_at`, `batch_id`, `fetched_under_profile`, `origin` |
+| `jobs` | `id`, `title`, `company`, `location`, `url` (unique), `description`, `source`, `score`, `matches`, `redflags`, `teaser`, `fetched_at` (first seen; preserved on re-fetch), `batch_id`, `fetched_under_profile`, `origin`, `posted_at`, `expires_at` |
 | `batch_stats` | `batch_id`, `source` (primary key together), `fetched`, `kept`, `strict`, `redflag`, `below10`, `error`, `created_at` — per-source run table; re-running a batch id replaces its rows |
 | `hn_snapshots` | `thread_id` (primary key), `title`, `thread_url`, `fetched_at`, `job_count`, `jobs_json` — one cached parse per monthly Hacker News thread; older snapshots remain for inspection |
 | `local_detail_cache` | `url` (primary key), `description`, `status` (`ok`/`failed`), `fetched_at` - attempted JobsInKenya detail URLs are never refetched |
@@ -340,6 +341,8 @@ Node.js 18 or newer is required. The build writes fixed-name assets (`app.js`, `
 │   ├── paths.py                     # Project paths (database, generated output, static assets)
 │   ├── env.py                       # Dependency-free .env loader
 │   ├── db.py                        # SQLite layer (keywords, jobs, decisions, settings)
+│   ├── dates.py                     # Timestamp normalisation for source and stored values
+│   ├── freshness.py                 # Source expiry and the optional 45/30-day age cap
 │   ├── job_dashboard.py             # Scoring engine, presets, React shell + bootstrap
 │   ├── location_rank.py             # Read-time region penalty and open-token detection
 │   ├── tier_profiles.py             # V1 flat and v2 named-group profile loaders/validation
@@ -381,6 +384,7 @@ Node.js 18 or newer is required. The build writes fixed-name assets (`app.js`, `
 │   ├── test_ats_jobs.py              # ATS board mapping, title filters, pacing and origin persistence
 │   ├── test_hn_jobs.py               # HN comment parsing, snapshot cache, fallback and crawl delay
 │   ├── test_location_rank.py         # Country/region detection, open tokens and rank-only payload fields
+│   ├── test_freshness.py             # Expiry, 45/30-day age cap, date mapping and first-seen persistence
 │   ├── test_cv_import.py            # PDF/DOCX/TXT extraction and limit tests
 │   ├── test_env.py                  # .env parsing and precedence tests
 │   ├── test_llm_client.py           # Config redaction and model error tests

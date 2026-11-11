@@ -30,6 +30,9 @@ and what attribution each retained source requires.
    posting, which is the source's own link-back.
 7. **Expiry wins.** A listing past a source-provided expiry is dropped before
    it can be shown, even when it would otherwise score well.
+8. **Age cap.** Dated roles older than 45 days and undated roles first seen
+   more than 30 days ago are dropped by default. `JSEARCH_FRESHNESS_AGE_CAP=0`
+   disables the age cap, but rule 7 still applies.
 
 ## Retained sources
 

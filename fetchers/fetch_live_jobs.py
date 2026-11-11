@@ -3,6 +3,7 @@ import re
 
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
+from app.dates import to_iso
 from app.normalization import normalize_job
 
 from .fetch_config import (
@@ -122,6 +123,13 @@ def _fetch_workingnomads(requester=None, report=None):
                 "url": job.get("url", "#"),
                 "desc": _strip_html(job.get("description", "")) + " " + (job.get("tags") or ""),
                 "origin": "workingnomads",
+                "posted_at": to_iso(
+                    job.get("pub_date") or job.get("date")
+                    or job.get("published_at") or job.get("created_at")
+                ),
+                "expires_at": to_iso(
+                    job.get("expiry_date") or job.get("expires_at")
+                ),
             })
         return jobs
     except Exception as e:
@@ -145,6 +153,8 @@ def _himalayas_job(job):
         "url": job.get("applicationLink") or job.get("guid") or "#",
         "desc": description,
         "origin": "himalayas",
+        "posted_at": to_iso(job.get("pubDate")),
+        "expires_at": to_iso(job.get("expiryDate")),
     }
 
 
@@ -209,6 +219,7 @@ def _remoteok_jobs(payload):
             "url": job.get("url") or job.get("apply_url") or "#",
             "desc": _strip_html(job.get("description") or "") + " " + " ".join(str(tag) for tag in tags),
             "origin": "remoteok",
+            "posted_at": to_iso(job.get("date") or job.get("epoch")),
         }))
     return jobs
 
@@ -264,6 +275,8 @@ def _jobicy_job(job):
             or job.get("jobExcerpt") or ""
         ),
         "origin": "jobicy",
+        "posted_at": to_iso(job.get("pubDate")),
+        "expires_at": to_iso(job.get("expiryDate")),
     }
 
 

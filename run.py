@@ -48,7 +48,7 @@ from app.applied_page import build_decisions_page
 from app.env import load_dotenv
 from app.normalization import normalize_job
 from app.paths import DASHBOARD_PATH, DASHBOARD_STATIC_DIR
-from app import cv_import, cv_profile, db, export_results, llm_client, location_rank, tier_profiles
+from app import cv_import, cv_profile, db, export_results, freshness, llm_client, location_rank, tier_profiles
 
 # A server started with redirected stdin would otherwise block-buffer the
 # "Retrieved" lines from the background scrape until the process exits.
@@ -447,14 +447,23 @@ def _start_hn_refresh():
     return True
 
 
+def _fresh_jobs(jobs, label, log=True):
+    """Apply source expiry and the optional age cap, with a one-line log."""
+    kept, stats = freshness.filter_fresh_jobs(jobs, return_stats=True)
+    dropped = freshness.summary(stats)
+    if dropped and log:
+        print('[Freshness] ' + label + ': dropped ' + dropped + '.')
+    return kept
+
+
 def _load_jobs_from_db():
     """Load persisted jobs from SQLite when nothing is in memory."""
     global _global_jobs, _local_jobs
     try:
         if not _global_jobs:
-            _global_jobs = db.get_jobs('global')
+            _global_jobs = _fresh_jobs(db.get_jobs('global'), 'Global load')
         if not _local_jobs:
-            _local_jobs = db.get_jobs('local')
+            _local_jobs = _fresh_jobs(db.get_jobs('local'), 'Local load')
     except Exception as e:
         print('[DB] Could not load jobs:', e)
 
@@ -514,7 +523,10 @@ def _api_jobs():
     exclude = _decision_keys()
     scored_at = datetime.now(timezone.utc).replace(microsecond=0).isoformat()
     all_jobs = []
-    for source, jobs in (('global', _global_jobs), ('local', _local_jobs)):
+    for source, jobs in (
+        ('global', _fresh_jobs(_global_jobs, 'Global read')),
+        ('local', _fresh_jobs(_local_jobs, 'Local read')),
+    ):
         config = _config_for(source)
         profile_id = config.get('profile_id') or 'custom'
         profile_name = config.get('profile_name') or 'Custom (workspace)'
@@ -588,6 +600,7 @@ def _impact(profile, exclude, focus, strictness='balanced', scope='global',
     before = after = scoring_only = newly_highlighted = 0
     per_source = {}
     for source, jobs in (('global', _global_jobs), ('local', _local_jobs)):
+        jobs = _fresh_jobs(jobs, source.title() + ' preview', log=False)
         usable = [job for job in jobs if not _is_blocked(job.get('url', ''))]
         current_config = _config_for(source, strictness)
         current_exclude = _enabled_keywords('exclude', source)
@@ -819,6 +832,7 @@ def _print_batch_stats(rows, batch_id=''):
 def _store_batch(jobs, source, fetch_stats=None):
     """Score, store and stamp one run's jobs with a fresh batch id."""
     batch_id = db.new_batch_id()
+    jobs = _fresh_jobs(jobs, source.title() + ' fetch')
     config = _config_for(source)
     profile_id = config.get('profile_id') or 'custom'
     scored = _score_for_storage(jobs, source, batch_id, profile_id)

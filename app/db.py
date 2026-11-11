@@ -449,7 +449,9 @@ def init_db():
         redflags TEXT,
         fetched_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
         batch_id TEXT,
-        fetched_under_profile TEXT
+        fetched_under_profile TEXT,
+        posted_at TEXT NOT NULL DEFAULT '',
+        expires_at TEXT NOT NULL DEFAULT ''
     )''')
     c.execute('''CREATE TABLE IF NOT EXISTS decisions(
         job_key TEXT PRIMARY KEY,
@@ -516,6 +518,10 @@ def init_db():
         c.execute('ALTER TABLE jobs ADD COLUMN fetched_under_profile TEXT')
     if 'origin' not in job_columns:
         c.execute('ALTER TABLE jobs ADD COLUMN origin TEXT')
+    if 'posted_at' not in job_columns:
+        c.execute("ALTER TABLE jobs ADD COLUMN posted_at TEXT NOT NULL DEFAULT ''")
+    if 'expires_at' not in job_columns:
+        c.execute("ALTER TABLE jobs ADD COLUMN expires_at TEXT NOT NULL DEFAULT ''")
     decision_columns = {row['name'] for row in c.execute('PRAGMA table_info(decisions)').fetchall()}
     if 'profile_name' not in decision_columns:
         c.execute("ALTER TABLE decisions ADD COLUMN profile_name TEXT NOT NULL DEFAULT ''")
@@ -1372,28 +1378,55 @@ def _teaser_flag(job):
 def save_jobs(jobs, source, batch_id=None, profile_id=None):
     """Store fetched roles.
 
-    ``INSERT OR REPLACE`` keeps the URL unique and re-stamps the current
+    ``INSERT ... ON CONFLICT`` keeps the URL unique and re-stamps the current
     batch/profile metadata on every row a run returned, which is exactly the
     batch_id definition: the most recent run that returned the job. Rows from
     older Local runs that were not returned keep their original values.
+    ``fetched_at`` is intentionally not updated, so it records when the URL
+    was first seen; the freshness rules use it for undated postings. Known
+    posted/expiry timestamps are not erased when a later source response omits
+    them.
     """
     init_db()
     conn = get_conn()
     c = conn.cursor()
     for job in jobs:
         try:
-            c.execute('''INSERT OR REPLACE INTO jobs(
+            c.execute('''INSERT INTO jobs(
                     title, company, location, url, description, source, score,
                     matches, redflags, teaser, batch_id, fetched_under_profile,
-                    origin)
-                VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)''',
+                    origin, posted_at, expires_at)
+                VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+                ON CONFLICT(url) DO UPDATE SET
+                    title=excluded.title,
+                    company=excluded.company,
+                    location=excluded.location,
+                    description=excluded.description,
+                    source=excluded.source,
+                    score=excluded.score,
+                    matches=excluded.matches,
+                    redflags=excluded.redflags,
+                    teaser=excluded.teaser,
+                    batch_id=excluded.batch_id,
+                    fetched_under_profile=excluded.fetched_under_profile,
+                    origin=excluded.origin,
+                    posted_at=CASE
+                        WHEN excluded.posted_at != '' THEN excluded.posted_at
+                        ELSE jobs.posted_at
+                    END,
+                    expires_at=CASE
+                        WHEN excluded.expires_at != '' THEN excluded.expires_at
+                        ELSE jobs.expires_at
+                    END''',
                 (job.get('title'), job.get('company'), job.get('location'), job.get('url'),
                  job.get('desc'), source, job.get('score', 0),
                  json.dumps(job.get('matches', [])), json.dumps(job.get('redFlags', [])),
                  _teaser_flag(job),
                  job.get('batch_id') or batch_id,
                  job.get('fetched_under_profile') or profile_id,
-                 job.get('origin') or ''))
+                 job.get('origin') or '',
+                 job.get('posted_at') or '',
+                 job.get('expires_at') or ''))
         except Exception:
             pass
     conn.commit()
@@ -1440,6 +1473,8 @@ def get_jobs(source=None):
             ),
             'origin': r['origin'] if 'origin' in r.keys() else '',
             'fetched_at': r['fetched_at'] if 'fetched_at' in r.keys() else None,
+            'posted_at': r['posted_at'] if 'posted_at' in r.keys() else '',
+            'expires_at': r['expires_at'] if 'expires_at' in r.keys() else '',
         })
     return result
 

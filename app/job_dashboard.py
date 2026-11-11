@@ -6,7 +6,7 @@ from urllib.parse import urlparse
 
 from .normalization import strip_remoteok_block, unescape_html
 from .paths import DASHBOARD_PATH
-from . import location_rank
+from . import freshness, location_rank
 from fetchers.fetch_ats_jobs import origin_label as ats_origin_label
 from fetchers.fetch_hn_jobs import origin_label as hn_origin_label
 
@@ -647,8 +647,8 @@ def build_dashboard(remote_jobs=None, local_leads=None, config=None, configs=Non
                     exclude_keys=None, applied_count=0, dismissed_count=0,
                     profile_catalog=None, active_profiles=None,
                     latest_batches=None):
-    remote_jobs = remote_jobs or []
-    local_leads = local_leads or []
+    remote_jobs = freshness.filter_fresh_jobs(remote_jobs or [])
+    local_leads = freshness.filter_fresh_jobs(local_leads or [])
     if config is None:
         config = DEFAULT_SCORING_CONFIG
     configs = configs if isinstance(configs, dict) else {}
