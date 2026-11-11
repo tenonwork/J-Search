@@ -63,6 +63,14 @@ export default function JobDrawer({ job, onClose, onApplied, onDismiss }) {
                 <MapPin className="h-3 w-3 text-slate-600" />
                 {job.location || 'Location not listed'}
               </span>
+              {job.regionRestricted && (
+                <span
+                  className="inline-flex items-center rounded-md border border-orange-400/20 bg-orange-500/[0.06] px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-[0.14em] text-orange-200/90"
+                  title="Location names a country or region and does not include an open-market phrase. Ranked lower; still shown."
+                >
+                  Region-restricted
+                </span>
+              )}
             </div>
           </div>
           <button type="button" onClick={onClose} className="icon-btn shrink-0" aria-label="Close details">

@@ -128,6 +128,7 @@ Presets are applied in the browser by the strictness toggle. The server re-score
 
 * **Bounded matching** — explicit ASCII lookarounds prevent false positives such as `pos` matching *position*, *composition* or *repository*, and stop suffix leaks such as `5+ years` matching *15+ years*.
 * **Hard drop vs penalty** — Remote listings with any dealbreaker are removed under Strict/Balanced. Local listings are only penalised, because board titles are terse and often miss obvious keywords.
+* **Location rank, not a filter** — a structured location that names a known country or region and contains none of `Worldwide`, `Anywhere`, `Global`, `Africa`, `EMEA` or `Kenya` gets a read-time rank penalty of 20. The match score, score ring, export score and visibility stay unchanged; only Recommended and Lowest ordering use the rank. The card and detail drawer show a **Region-restricted** chip. Override the penalty with `JSEARCH_REGION_PENALTY` and the open-token list with a comma-separated `JSEARCH_REGION_OPEN_TOKENS`. The detector reads only the location string, matches a curated country/region/state list, and leaves city-only values such as `Greater Montreal Metropolitan Area` and time zones unflagged rather than guessing.
 * **Blocklist** — Paywalled or gated hosts (`linkedin.com`, `glassdoor.com`, and similar listing sites) are dropped before rendering, regardless of score. Retired sources are not fetched. Arbeitnow is not fetched; it is a Europe-local board.
 
 ## Dashboard
@@ -139,7 +140,7 @@ The dashboard is a dark, responsive React interface built around the J-Search cy
 * **Keywords & weights:** One modal with Global and Local tabs. All five weight cards stay visible. Each chip can change behaviour (highlight, hide, or score only), pause, move to another weight, or be deleted. Keywords with no weight sit in a visibility-only section. One Save writes both scopes and the shared weights, returns both selectors to Custom, then rescores and rebuilds the dashboard. Persisted in SQLite.
 * **Broad fetch:** Scrapers always fetch a wide set of postings. Keywords change scoring and what the dashboard shows; they do not change what is fetched.
 * **Strictness toggle:** Strict / Balanced / Lenient.
-* **Sort:** most recommended first, newest first, or lowest match first.
+* **Sort:** most recommended first (rank score after the location penalty), newest first, or lowest rank first.
 * **Export:** **Export JSON** and **Export Word** download every role in the current tab and filters, not just the page on screen. Each file includes the description, matched signals, red flags, the highlight keywords that fit that posting, and per-result `profile_id`, `batch_id`, `scored_at` and `fetched_under_profile` metadata when present. Pre-existing rows without metadata omit those fields rather than exporting nulls.
 * **Score rings:** emerald for 80+, cyan for 50–79, muted slate below 50. The active profile's name sits under each ring, including the detail drawer.
 * **Run controls:** Run All, Run Global Only, and Run Local Only, with live Applied/Hidden tallies in the header.
@@ -241,7 +242,7 @@ If the endpoint is unreachable, the import fails with a provider-aware message. 
 | `/refresh` | POST | Re-run all scrapers |
 | `/applied` | GET | Applied-jobs tracker page |
 | `/hidden` | GET | Dismissed-jobs tracker page |
-| `/api/jobs` | GET | Scored jobs as JSON, excluding applied/hidden postings. Scores are recomputed on read under each scope's active profile and include `profile_id`, `profileName`, `batch_id`, `fetched_under_profile` and `scored_at` |
+| `/api/jobs` | GET | Scored jobs as JSON, excluding applied/hidden postings. Scores are recomputed on read under each scope's active profile and include `profile_id`, `profileName`, `batch_id`, `fetched_under_profile`, `scored_at`, plus `rankScore` and `regionRestricted` from the location ranker |
 | `/api/hn` | GET | Cached Hacker News snapshot metadata: thread id/title/link, fetch time, role count, freshness, cache age limit and crawl-delay. The roles themselves are Global rows |
 | `/api/hn/refresh` | POST | Start a manual HN snapshot refresh in the background. New roles appear on the next Global run; there is no scheduled polling |
 | `/api/export` | POST | `{"format": "json"\|"docx", "scope": "global"\|"local", "strictness": "...", "sort": "...", "highlight_keywords": [...], "jobs": [...]}` — download the roles currently shown, with descriptions, matches, red flags, fitting highlight keywords and per-result profile/batch metadata |
@@ -340,6 +341,7 @@ Node.js 18 or newer is required. The build writes fixed-name assets (`app.js`, `
 │   ├── env.py                       # Dependency-free .env loader
 │   ├── db.py                        # SQLite layer (keywords, jobs, decisions, settings)
 │   ├── job_dashboard.py             # Scoring engine, presets, React shell + bootstrap
+│   ├── location_rank.py             # Read-time region penalty and open-token detection
 │   ├── tier_profiles.py             # V1 flat and v2 named-group profile loaders/validation
 │   ├── export_results.py            # JSON and Word downloads of the visible results
 │   ├── cv_profile.py                # CV scrubbing, validation, profile proposal
@@ -378,6 +380,7 @@ Node.js 18 or newer is required. The build writes fixed-name assets (`app.js`, `
 │   ├── test_observability.py         # Run-table counts, WWR dates/dedupe and failure isolation
 │   ├── test_ats_jobs.py              # ATS board mapping, title filters, pacing and origin persistence
 │   ├── test_hn_jobs.py               # HN comment parsing, snapshot cache, fallback and crawl delay
+│   ├── test_location_rank.py         # Country/region detection, open tokens and rank-only payload fields
 │   ├── test_cv_import.py            # PDF/DOCX/TXT extraction and limit tests
 │   ├── test_env.py                  # .env parsing and precedence tests
 │   ├── test_llm_client.py           # Config redaction and model error tests

@@ -62,15 +62,21 @@ export function passesFilters(job, filters, strictness) {
   return true;
 }
 
+export function rankValue(job) {
+  const rank = Number(job?.rankScore);
+  if (Number.isFinite(rank)) return rank;
+  return Number(job?.score) || 0;
+}
+
 export function sortJobs(jobs, sortOrder) {
   const sorted = [...jobs];
   if (sortOrder === 'lowest') {
-    return sorted.sort((a, b) => a.score - b.score);
+    return sorted.sort((a, b) => rankValue(a) - rankValue(b));
   }
   if (sortOrder === 'newest') {
     return sorted.sort((a, b) => (b.id ?? 0) - (a.id ?? 0));
   }
-  return sorted.sort((a, b) => b.score - a.score);
+  return sorted.sort((a, b) => rankValue(b) - rankValue(a));
 }
 
 export function scoreTone(score) {

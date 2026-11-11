@@ -36,6 +36,14 @@ export default function JobCard({ job, focused, onReview, onApplied, onDismiss }
                   Teaser
                 </span>
               )}
+              {job.regionRestricted && (
+                <span
+                  className="inline-flex items-center rounded-md border border-orange-400/20 bg-orange-500/[0.06] px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-[0.14em] text-orange-200/90"
+                  title="Location names a country or region and does not include an open-market phrase. Ranked lower; still shown."
+                >
+                  Region-restricted
+                </span>
+              )}
               {focused && (
                 <span className="inline-flex items-center gap-1 rounded-md border border-cyan-400/20 bg-cyan-400/[0.08] px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-[0.14em] text-cyan-200">
                   <Sparkles className="h-2.5 w-2.5" />

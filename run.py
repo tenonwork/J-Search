@@ -48,7 +48,7 @@ from app.applied_page import build_decisions_page
 from app.env import load_dotenv
 from app.normalization import normalize_job
 from app.paths import DASHBOARD_PATH, DASHBOARD_STATIC_DIR
-from app import cv_import, cv_profile, db, export_results, llm_client, tier_profiles
+from app import cv_import, cv_profile, db, export_results, llm_client, location_rank, tier_profiles
 
 # A server started with redirected stdin would otherwise block-buffer the
 # "Retrieved" lines from the background scrape until the process exits.
@@ -527,6 +527,9 @@ def _api_jobs():
             if key in exclude:
                 continue
             score, goods, bads = score_job(job, config)
+            rank, region_restricted = location_rank.rank_score(
+                score, job.get('location'),
+            )
             all_jobs.append({
                 "key": key,
                 "title": job.get('title'),
@@ -535,6 +538,8 @@ def _api_jobs():
                 "url": job.get('url'),
                 "desc": job.get('desc'),
                 "score": score,
+                "rankScore": rank,
+                "regionRestricted": region_restricted,
                 "matches": goods,
                 "redFlags": bads,
                 "source": source,

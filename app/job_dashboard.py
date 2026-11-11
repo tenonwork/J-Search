@@ -6,6 +6,7 @@ from urllib.parse import urlparse
 
 from .normalization import strip_remoteok_block, unescape_html
 from .paths import DASHBOARD_PATH
+from . import location_rank
 from fetchers.fetch_ats_jobs import origin_label as ats_origin_label
 from fetchers.fetch_hn_jobs import origin_label as hn_origin_label
 
@@ -665,6 +666,9 @@ def build_dashboard(remote_jobs=None, local_leads=None, config=None, configs=Non
             return
         job_config = configs.get(source) or config
         score, goods, bads = score_job(job, job_config)
+        rank, region_restricted = location_rank.rank_score(
+            score, job.get('location'),
+        )
         all_jobs_data.append({
             "id": len(all_jobs_data),
             "key": key,
@@ -674,6 +678,8 @@ def build_dashboard(remote_jobs=None, local_leads=None, config=None, configs=Non
             "url": job.get('url', '#'),
             "desc": job.get('desc', ''),
             "score": score,
+            "rankScore": rank,
+            "regionRestricted": region_restricted,
             "matches": goods,
             "redFlags": bads,
             "source": source,
