@@ -447,3 +447,7 @@ python -m unittest discover -s tests -v
 - [x] **Application tracker:** applied and dismissed states with reasons, plus `/applied` and `/hidden` pages.
 - [ ] **Interview pipeline:** rejected / interviewing / offer states and follow-up dates.
 - [ ] **Reason analytics:** rejection-reason counts on the hidden page.
+
+## License
+
+MIT — see [LICENSE](LICENSE). Copyright (c) 2026 tenonwork.
