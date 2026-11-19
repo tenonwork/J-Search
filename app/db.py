@@ -14,6 +14,32 @@ DEFAULT_KEYWORDS = {
 
 KEYWORD_SCOPES = ('global', 'local')
 KEYWORD_TYPES = ('focus', 'exclude', 'score')
+KEYWORD_MATCH_SCOPES = ('text', 'title')
+DEFAULT_KEYWORD_MATCH_SCOPE = 'text'
+# One-time migration for the hide keywords that were matching body prose.
+# These ten terms are title-level role signals; every other row keeps "text".
+KEYWORD_MATCH_SCOPE_TITLE_TERMS = (
+    'senior',
+    'director',
+    'staff',
+    'head of',
+    'vp of',
+    'recruiter',
+    'inbound',
+    'customer support',
+    'machine learning engineer',
+    'security engineer',
+)
+KEYWORD_MATCH_SCOPE_MIGRATION_SETTING = 'keyword_match_scope_migration'
+# Follow-up migration: seed title-level role signals that never existed in the
+# keyword table. These are visibility-only rows (empty weight group), so they
+# hide matching titles without changing any job's score.
+KEYWORD_TITLE_EXCLUDE_TERMS = (
+    'tech lead',
+    'support specialist',
+    'engineering lead',
+)
+KEYWORD_TITLE_EXCLUDE_MIGRATION_SETTING = 'keyword_title_exclude_migration'
 KEYWORD_WEIGHT_GROUPS = (
     'core_skills',
     'ai_skills',
@@ -141,6 +167,12 @@ def normalize_keyword_value(value):
     return value[:MAX_KEYWORD_LENGTH]
 
 
+def normalize_keyword_match_scope(value, default=DEFAULT_KEYWORD_MATCH_SCOPE):
+    """Return a valid match scope; unknown and empty values fall back."""
+    scope = str(value or '').strip().lower()
+    return scope if scope in KEYWORD_MATCH_SCOPES else default
+
+
 def _default_scoring_lists():
     from .job_dashboard import DEFAULT_SCORING_CONFIG
     return {
@@ -239,6 +271,7 @@ def _create_keywords_table(c):
         weight_group TEXT NOT NULL DEFAULT '',
         type TEXT NOT NULL DEFAULT 'focus',
         enabled INTEGER NOT NULL DEFAULT 1,
+        match_scope TEXT NOT NULL DEFAULT 'text',
         UNIQUE(scope, value)
     )''')
 
@@ -413,17 +446,269 @@ def _ensure_keyword_workspace(c):
     _set_setting_raw(c, KEYWORD_WORKSPACE_VERSION_SETTING, KEYWORD_WORKSPACE_VERSION)
 
 
+def _keyword_match_scope_rows(c, target_scope):
+    """Rows the one-time scope migration would change, with their old scope."""
+    placeholders = ','.join('?' for _ in KEYWORD_MATCH_SCOPE_TITLE_TERMS)
+    rows = c.execute(
+        f'''SELECT id, scope, value, type, enabled, match_scope
+            FROM keywords
+            WHERE scope='global' AND type='exclude' AND enabled=1
+              AND value IN ({placeholders}) AND match_scope != ?
+            ORDER BY value''',
+        (*KEYWORD_MATCH_SCOPE_TITLE_TERMS, target_scope),
+    ).fetchall()
+    return [{
+        'id': row['id'],
+        'scope': row['scope'],
+        'value': row['value'],
+        'type': row['type'],
+        'enabled': bool(row['enabled']),
+        'from': row['match_scope'],
+        'to': target_scope,
+    } for row in rows]
+
+
+def _set_keyword_match_scopes(c, rows, target_scope):
+    for row in rows:
+        c.execute(
+            'UPDATE keywords SET match_scope=? WHERE id=?',
+            (target_scope, row['id']),
+        )
+
+
+def _apply_keyword_match_scope_migration(c):
+    """One-time: title-scope the ten legacy body-matching hide keywords.
+
+    Any existing marker, applied or reverted, stops the automatic run so a
+    restart cannot undo a deliberate manual change.
+    """
+    state = _get_setting_raw(c, KEYWORD_MATCH_SCOPE_MIGRATION_SETTING)
+    if state is not None:
+        return []
+    rows = _keyword_match_scope_rows(c, 'title')
+    _set_keyword_match_scopes(c, rows, 'title')
+    _set_setting_raw(c, KEYWORD_MATCH_SCOPE_MIGRATION_SETTING, {
+        'state': 'applied',
+        'rows': rows,
+    })
+    return rows
+
+
+def migrate_keyword_match_scopes(revert=False, force=False):
+    """Apply (default) or revert the one-time match_scope migration.
+
+    Returns the rows changed. Reverting only touches the ten migrated values,
+    so unrelated manual title scopes are left alone.
+    """
+    init_db()
+    conn = get_conn()
+    c = conn.cursor()
+    try:
+        state = _get_setting_raw(c, KEYWORD_MATCH_SCOPE_MIGRATION_SETTING)
+        wanted = 'reverted' if revert else 'applied'
+        if not force and isinstance(state, dict) \
+                and state.get('state') == wanted:
+            return []
+        rows = _keyword_match_scope_rows(c, 'text' if revert else 'title')
+        _set_keyword_match_scopes(c, rows, 'text' if revert else 'title')
+        _set_setting_raw(c, KEYWORD_MATCH_SCOPE_MIGRATION_SETTING, {
+            'state': 'reverted' if revert else 'applied',
+            'rows': rows,
+        })
+        conn.commit()
+        return rows
+    finally:
+        conn.close()
+
+
+def _keyword_title_exclude_rows(c):
+    """Seeded title-exclude rows in the keyword table, keyed by value."""
+    placeholders = ','.join('?' for _ in KEYWORD_TITLE_EXCLUDE_TERMS)
+    rows = c.execute(
+        f'''SELECT id, scope, value, type, enabled, match_scope, weight_group
+            FROM keywords
+            WHERE scope='global' AND value IN ({placeholders})
+            ORDER BY value''',
+        KEYWORD_TITLE_EXCLUDE_TERMS,
+    ).fetchall()
+    return {row['value']: row for row in rows}
+
+
+def _write_keyword_title_excludes(c, state):
+    """Add or re-enable the seeded rows without touching pre-existing ones.
+
+    Returns ``(changed, owned, skipped)``. ``owned`` is the marker's complete
+    row list, so an explicit revert can only disable rows this migration
+    created. ``skipped`` records terms that already existed under some other
+    type, group or scope state and were deliberately left alone.
+    """
+    previous = {
+        row['id']: dict(row)
+        for row in ((state or {}).get('rows') or [])
+        if isinstance(row, dict) and row.get('id') is not None
+    }
+    skipped = list((state or {}).get('skipped') or [])
+    changed = []
+    owned = dict(previous)
+    existing = _keyword_title_exclude_rows(c)
+    live_ids = {row['id'] for row in existing.values()}
+
+    for value in KEYWORD_TITLE_EXCLUDE_TERMS:
+        row = existing.get(value)
+        if row is None:
+            c.execute(
+                '''INSERT INTO keywords(
+                       scope, value, weight_group, type, enabled, match_scope)
+                   VALUES('global', ?, '', 'exclude', 1, 'title')''',
+                (value,),
+            )
+            record = {
+                'id': c.lastrowid,
+                'scope': 'global',
+                'value': value,
+                'type': 'exclude',
+                'enabled': True,
+                'match_scope': 'title',
+                'action': 'added',
+                'from': 'absent',
+                'to': 'enabled',
+            }
+            changed.append(record)
+            owned[record['id']] = record
+            live_ids.add(record['id'])
+            continue
+
+        if row['id'] in previous:
+            # Re-apply after an explicit revert: enable our own row again.
+            if not row['enabled'] or row['type'] != 'exclude' \
+                    or row['match_scope'] != 'title':
+                c.execute(
+                    '''UPDATE keywords
+                       SET enabled=1, type='exclude', match_scope='title'
+                       WHERE id=?''',
+                    (row['id'],),
+                )
+                record = {
+                    'id': row['id'],
+                    'scope': 'global',
+                    'value': value,
+                    'type': 'exclude',
+                    'enabled': True,
+                    'match_scope': 'title',
+                    'action': 're-enabled',
+                    'from': 'disabled',
+                    'to': 'enabled',
+                }
+                changed.append(record)
+                owned[row['id']] = record
+            continue
+
+        # A row for this term already existed before the migration. Never
+        # overwrite it, and never disable it during a revert.
+        if value not in skipped:
+            skipped.append(value)
+
+    return (
+        changed,
+        [row for row in owned.values() if row['id'] in live_ids],
+        sorted(skipped),
+    )
+
+
+def _apply_keyword_title_exclude_migration(c):
+    """One-time: seed the three title-scoped, visibility-only hide rows.
+
+    Any existing marker, applied or reverted, stops the automatic run so a
+    restart cannot undo a deliberate manual change.
+    """
+    state = _get_setting_raw(c, KEYWORD_TITLE_EXCLUDE_MIGRATION_SETTING)
+    if state is not None:
+        return []
+    changed, owned, skipped = _write_keyword_title_excludes(c, state)
+    _set_setting_raw(c, KEYWORD_TITLE_EXCLUDE_MIGRATION_SETTING, {
+        'state': 'applied',
+        'rows': owned,
+        'skipped': skipped,
+    })
+    return changed
+
+
+def migrate_keyword_title_excludes(revert=False, force=False):
+    """Apply (default) or revert the seeded title-scoped excludes.
+
+    Returns the rows changed. Reverting only disables rows recorded by this
+    migration, so a pre-existing keyword and every other row are left alone.
+    """
+    init_db()
+    conn = get_conn()
+    c = conn.cursor()
+    try:
+        state = _get_setting_raw(c, KEYWORD_TITLE_EXCLUDE_MIGRATION_SETTING)
+        if revert:
+            if not force and isinstance(state, dict) \
+                    and state.get('state') == 'reverted':
+                return []
+            changed = []
+            for row in (state or {}).get('rows') or []:
+                current = c.execute(
+                    '''SELECT id, value, enabled, match_scope
+                       FROM keywords WHERE id=?''',
+                    (row['id'],),
+                ).fetchone()
+                if not current or not current['enabled']:
+                    continue
+                c.execute(
+                    'UPDATE keywords SET enabled=0 WHERE id=?',
+                    (current['id'],),
+                )
+                changed.append({
+                    'id': current['id'],
+                    'scope': 'global',
+                    'value': current['value'],
+                    'type': 'exclude',
+                    'enabled': False,
+                    'match_scope': current['match_scope'],
+                    'action': 'disabled',
+                    'from': 'enabled',
+                    'to': 'disabled',
+                })
+            _set_setting_raw(c, KEYWORD_TITLE_EXCLUDE_MIGRATION_SETTING, {
+                'state': 'reverted',
+                'rows': (state or {}).get('rows') or [],
+                'skipped': (state or {}).get('skipped') or [],
+            })
+            conn.commit()
+            return changed
+
+        if not force and isinstance(state, dict) \
+                and state.get('state') == 'applied':
+            return []
+        changed, owned, skipped = _write_keyword_title_excludes(c, state)
+        _set_setting_raw(c, KEYWORD_TITLE_EXCLUDE_MIGRATION_SETTING, {
+            'state': 'applied',
+            'rows': owned,
+            'skipped': skipped,
+        })
+        conn.commit()
+        return changed
+    finally:
+        conn.close()
+
+
 def init_db():
     new_job_columns = ('batch_id', 'fetched_under_profile', 'origin')
     new_decision_columns = ('profile_name',)
     new_detail_columns = ('attempts',)
+    new_keyword_columns = ('match_scope',)
     existing_job_columns = _table_columns(DB_PATH, 'jobs')
     existing_decision_columns = _table_columns(DB_PATH, 'decisions')
     existing_detail_columns = _table_columns(DB_PATH, 'local_detail_cache')
+    existing_keyword_columns = _table_columns(DB_PATH, 'keywords')
     _backup_before_migration((
         (existing_job_columns, new_job_columns),
         (existing_decision_columns, new_decision_columns),
         (existing_detail_columns, new_detail_columns),
+        (existing_keyword_columns, new_keyword_columns),
     ))
 
     conn = get_conn()
@@ -435,6 +720,30 @@ def init_db():
     )''')
     _create_keywords_table(c)
     _ensure_keyword_workspace(c)
+    keyword_columns = {
+        row['name'] for row in c.execute('PRAGMA table_info(keywords)').fetchall()
+    }
+    if 'match_scope' not in keyword_columns:
+        c.execute(
+            "ALTER TABLE keywords ADD COLUMN match_scope TEXT NOT NULL DEFAULT 'text'"
+        )
+    scope_rows = _apply_keyword_match_scope_migration(c)
+    if scope_rows:
+        print(
+            '[DB] match_scope text -> title: '
+            + ', '.join(
+                f"{row['value']} (id {row['id']})" for row in scope_rows
+            )
+        )
+    title_exclude_rows = _apply_keyword_title_exclude_migration(c)
+    if title_exclude_rows:
+        print(
+            '[DB] title-scoped exclude added: '
+            + ', '.join(
+                f"{row['value']} (id {row['id']})"
+                for row in title_exclude_rows
+            )
+        )
     c.execute('CREATE INDEX IF NOT EXISTS idx_keywords_scope_type ON keywords(scope, type)')
     c.execute('''CREATE TABLE IF NOT EXISTS jobs(
         id INTEGER PRIMARY KEY,
@@ -551,10 +860,10 @@ def get_keyword_rows(scope=None):
     conn = get_conn()
     c = conn.cursor()
     if scope in KEYWORD_SCOPES:
-        c.execute('''SELECT scope, value, weight_group, type, enabled
+        c.execute('''SELECT scope, value, weight_group, type, enabled, match_scope
             FROM keywords WHERE scope=? ORDER BY value''', (scope,))
     else:
-        c.execute('''SELECT scope, value, weight_group, type, enabled
+        c.execute('''SELECT scope, value, weight_group, type, enabled, match_scope
             FROM keywords ORDER BY scope, value''')
     rows = c.fetchall()
     conn.close()
@@ -564,6 +873,7 @@ def get_keyword_rows(scope=None):
         'weight_group': r['weight_group'] or '',
         'type': r['type'] if r['type'] in KEYWORD_TYPES else 'focus',
         'enabled': bool(r['enabled']),
+        'match_scope': normalize_keyword_match_scope(r['match_scope']),
     } for r in rows]
 
 
@@ -576,6 +886,7 @@ def get_keywords(scope='global'):
                 'value': row['value'],
                 'enabled': row['enabled'],
                 'weight_group': row['weight_group'],
+                'match_scope': row['match_scope'],
             })
     return result
 
@@ -624,6 +935,7 @@ def normalize_workspace_rows(rows, scope):
             'weight_group': weight_group,
             'type': kw_type,
             'enabled': bool(item.get('enabled', True)),
+            'match_scope': normalize_keyword_match_scope(item.get('match_scope')),
         })
         if len(clean) >= MAX_KEYWORDS_PER_SCOPE:
             break
@@ -657,10 +969,10 @@ def save_workspace(weights, scopes):
         merged_weights.update(clean_weights)
         c.execute('DELETE FROM keywords')
         c.executemany('''INSERT INTO keywords(
-                scope, value, weight_group, type, enabled)
-            VALUES(?,?,?,?,?)''', [
+                scope, value, weight_group, type, enabled, match_scope)
+            VALUES(?,?,?,?,?,?)''', [
             (row['scope'], row['value'], row['weight_group'], row['type'],
-             1 if row['enabled'] else 0)
+             1 if row['enabled'] else 0, row['match_scope'])
             for row in rows
         ])
         _set_setting_raw(c, 'scoring_profile', merged_weights)
@@ -674,7 +986,7 @@ def save_workspace(weights, scopes):
         conn.close()
 
 
-def add_keyword(kw_type, value, weight_group='', scope='global'):
+def add_keyword(kw_type, value, weight_group='', scope='global', match_scope=None):
     if kw_type not in KEYWORD_TYPES:
         return False
     scope = scope if scope in KEYWORD_SCOPES else 'global'
@@ -684,19 +996,31 @@ def add_keyword(kw_type, value, weight_group='', scope='global'):
     weight_group = weight_group if weight_group in KEYWORD_WEIGHT_GROUPS else ''
     if kw_type == 'score' and not weight_group:
         return False
+    # None preserves an existing scope on upsert; new rows default to text.
+    scope_value = (
+        normalize_keyword_match_scope(match_scope)
+        if match_scope is not None else None
+    )
     init_db()
     conn = get_conn()
     c = conn.cursor()
     try:
-        c.execute('''INSERT INTO keywords(scope, value, weight_group, type, enabled)
-            VALUES(?,?,?,?,1)
+        c.execute('''INSERT INTO keywords(
+                scope, value, weight_group, type, enabled, match_scope)
+            VALUES(?,?,?,?,1,COALESCE(?, 'text'))
             ON CONFLICT(scope, value) DO UPDATE SET
                 enabled=1,
                 type=excluded.type,
                 weight_group=CASE
                     WHEN excluded.weight_group != '' THEN excluded.weight_group
                     ELSE keywords.weight_group
-                END''', (scope, value, weight_group, kw_type))
+                END,
+                match_scope=CASE
+                    WHEN ? IS NULL THEN keywords.match_scope
+                    ELSE excluded.match_scope
+                END''', (
+            scope, value, weight_group, kw_type, scope_value, scope_value,
+        ))
         conn.commit()
         return True
     except Exception:
@@ -1530,6 +1854,87 @@ def _decision_row(r):
     }
 
 
+def _keyword_scope_cli(argv=None):
+    """Inspect, apply or revert the keyword match-scope migrations."""
+    import argparse
+
+    parser = argparse.ArgumentParser(
+        description='Manage keyword match_scope values and title excludes.'
+    )
+    group = parser.add_mutually_exclusive_group()
+    group.add_argument(
+        '--revert', nargs='?', const='title-excludes',
+        choices=('title-excludes', 'match-scopes', 'all'),
+        help=('disable the seeded title-scoped excludes (default), set the ten '
+              'migrated global excludes back to text, or revert both'),
+    )
+    group.add_argument('--status', action='store_true',
+                       help='show both migration markers and their exact rows')
+    args = parser.parse_args(argv)
+
+    if args.status:
+        init_db()
+        conn = get_conn()
+        try:
+            c = conn.cursor()
+            scope_state = _get_setting_raw(
+                c, KEYWORD_MATCH_SCOPE_MIGRATION_SETTING
+            )
+            title_state = _get_setting_raw(
+                c, KEYWORD_TITLE_EXCLUDE_MIGRATION_SETTING
+            )
+        finally:
+            conn.close()
+        print(
+            'match-scope migration:',
+            (scope_state or {}).get('state', 'not applied'),
+        )
+        for row in (scope_state or {}).get('rows') or []:
+            print(
+                f"  {row['value']} (id {row['id']}): "
+                f"{row['from']} -> {row['to']}"
+            )
+        print(
+            'title-exclude migration:',
+            (title_state or {}).get('state', 'not applied'),
+        )
+        for row in (title_state or {}).get('rows') or []:
+            action = f" ({row['action']})" if row.get('action') else ''
+            print(
+                f"  {row['value']} (id {row['id']}): "
+                f"{row['from']} -> {row['to']}{action}"
+            )
+        for value in (title_state or {}).get('skipped') or []:
+            print(f"  {value}: already existed, left untouched")
+        return 0
+
+    revert = args.revert is not None
+    targets = args.revert or 'all'
+
+    if targets in ('match-scopes', 'all'):
+        rows = migrate_keyword_match_scopes(revert=revert)
+        action = 'reverted to text' if revert else 'set to title'
+        if not rows:
+            print('match-scope migration: nothing to change.')
+        for row in rows:
+            print(
+                f"match-scope {row['value']} (id {row['id']}): "
+                f"{row['from']} -> {row['to']} ({action})"
+            )
+
+    if targets in ('title-excludes', 'all'):
+        rows = migrate_keyword_title_excludes(revert=revert)
+        action = 'disabled' if revert else 'enabled'
+        if not rows:
+            print('title-exclude migration: nothing to change.')
+        for row in rows:
+            print(
+                f"title-exclude {row['value']} (id {row['id']}): "
+                f"{row['from']} -> {row['to']} ({action})"
+            )
+    return 0
+
+
 def set_decision(job_key, status, reason='', note='', snapshot=None):
     """Create or update the decision for a job.
 
@@ -1663,3 +2068,7 @@ def get_decision_counts():
         if r['status'] in counts:
             counts[r['status']] = r['n']
     return counts
+
+
+if __name__ == '__main__':
+    raise SystemExit(_keyword_scope_cli())

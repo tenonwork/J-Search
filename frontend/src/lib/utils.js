@@ -26,8 +26,49 @@ export function jobText(job) {
   return `${job?.title || ''} ${body}`.trim().toLowerCase();
 }
 
+export function titleText(job) {
+  return String(job?.title || '').toLowerCase();
+}
+
+export function keywordText(job, matchScope) {
+  return String(matchScope || '').toLowerCase() === 'title'
+    ? titleText(job)
+    : jobText(job);
+}
+
 export function enabledValues(filters, type) {
   return (filters[type] || []).filter((item) => item.enabled).map((item) => item.value);
+}
+
+export function lossReason(job, filters, strictness) {
+  // A red flag is the policy reason even when a hide keyword also matches, so
+  // the strict rule stays legible for roles that trip both checks.
+  const redFlags = job?.redFlags || [];
+  if (redFlags.length) {
+    if (strictness === 'strict') return `redflag:${redFlags[0]}`;
+    if (strictness === 'balanced' && job?.source === 'global') {
+      return `redflag:${redFlags[0]}`;
+    }
+  }
+
+  for (const item of filters?.exclude || []) {
+    const keyword = typeof item === 'string' ? item : item?.value;
+    if (typeof item !== 'string' && !item?.enabled) continue;
+    if (!keyword) continue;
+    const scope = typeof item === 'string' ? 'text' : item?.match_scope;
+    if (skillMatches(keywordText(job, scope), keyword)) {
+      return `exclude:${String(keyword).toLowerCase()}`;
+    }
+  }
+
+  if (strictness === 'strict') {
+    if (job?.source === 'global' && job.score < 10) return 'score:below-10';
+    if (job?.source === 'local' && job.score < 3) return 'score:below-3';
+  } else if (strictness === 'balanced') {
+    if (job?.source === 'global' && job.score < 5) return 'score:below-5';
+    if (job?.source === 'local' && job.score < 0) return 'score:below-0';
+  }
+  return null;
 }
 
 export function keywordsForScope(keywords, scope) {
@@ -44,22 +85,7 @@ export function isFocused(job, filters) {
 }
 
 export function passesFilters(job, filters, strictness) {
-  const text = jobText(job);
-
-  for (const keyword of enabledValues(filters, 'exclude')) {
-    if (skillMatches(text, keyword)) return false;
-  }
-
-  if (strictness === 'strict') {
-    if (job.redFlags && job.redFlags.length) return false;
-    if (job.source === 'global' && job.score < 10) return false;
-    if (job.source === 'local' && job.score < 3) return false;
-  } else if (strictness === 'balanced') {
-    if (job.source === 'global' && job.redFlags && job.redFlags.length) return false;
-    if (job.source === 'global' && job.score < 5) return false;
-    if (job.source === 'local' && job.score < 0) return false;
-  }
-  return true;
+  return lossReason(job, filters, strictness) === null;
 }
 
 export function rankValue(job) {

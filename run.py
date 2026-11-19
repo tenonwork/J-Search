@@ -42,8 +42,9 @@ from fetchers.fetch_career_sites import (
 from fetchers.fetch_rss_jobs import get_rss_remote_jobs, without_global_noise
 from app.job_dashboard import (
     build_dashboard, get_scoring_config, score_job, _is_blocked, _matches_skill,
-    job_key, job_text, passes_filters, merge_weight_overrides,
-    normalize_scoring_profile, profile_from_config, weights_view, WEIGHT_FIELDS,
+    job_key, job_text, passes_filters, loss_reason_for_score,
+    merge_weight_overrides, normalize_scoring_profile, profile_from_config,
+    weights_view, WEIGHT_FIELDS,
 )
 from app.applied_page import build_decisions_page
 from app.env import load_dotenv
@@ -537,15 +538,23 @@ def _build_dashboard():
             profile_catalog=catalog,
             active_profiles=active,
             latest_batches=batches,
+            exclude_keywords={
+                'global': _scoped_excludes('global'),
+                'local': _scoped_excludes('local'),
+            },
+            strictness='balanced',
         )
 
 
-def _api_jobs():
+def _api_jobs(strictness='balanced'):
     """Scored jobs for the JSON endpoint, minus applied/hidden postings.
 
     Scores are recomputed here under each scope's active profile. Nothing is
-    written back to the jobs table; this is the read-time re-score.
+    written back to the jobs table; this is the read-time re-score. Each job
+    also carries the first reason it is hidden in this view, or None.
     """
+    if strictness not in ('strict', 'balanced', 'lenient'):
+        strictness = 'balanced'
     exclude = _decision_keys()
     scored_at = datetime.now(timezone.utc).replace(microsecond=0).isoformat()
     all_jobs = []
@@ -554,6 +563,7 @@ def _api_jobs():
         ('local', _fresh_jobs(_local_jobs, 'Local read')),
     ):
         config = _config_for(source)
+        excludes = _scoped_excludes(source)
         profile_id = config.get('profile_id') or 'custom'
         profile_name = config.get('profile_name') or 'Custom (workspace)'
         for job in jobs:
@@ -567,6 +577,9 @@ def _api_jobs():
             score, goods, bads = score_job(job, config)
             rank, region_restricted = location_rank.rank_score(
                 score, job.get('location'),
+            )
+            loss = loss_reason_for_score(
+                job, config, strictness, excludes, score, bads,
             )
             all_jobs.append({
                 "key": key,
@@ -589,6 +602,7 @@ def _api_jobs():
                 "batch_id": job.get('batch_id'),
                 "fetched_under_profile": job.get('fetched_under_profile'),
                 "scored_at": scored_at,
+                "lossReason": loss or None,
             })
     return all_jobs
 
@@ -601,6 +615,66 @@ def _enabled_keywords(kind, scope='global'):
         ]
     except Exception:
         return []
+
+
+def _scoped_excludes(scope='global'):
+    """Enabled hide keywords with their match scope for one tab."""
+    try:
+        return [
+            {
+                'value': item['value'],
+                'match_scope': item.get('match_scope') or 'text',
+                'enabled': True,
+            }
+            for item in db.get_keywords(scope).get('exclude', [])
+            if item.get('enabled')
+        ]
+    except Exception:
+        return []
+
+
+def _scoped_excludes_for(values, scope='global'):
+    """Give proposed keyword strings the stored scope, defaulting to text."""
+    try:
+        scopes = {
+            item['value']: item.get('match_scope') or 'text'
+            for item in db.get_keywords(scope).get('exclude', [])
+        }
+    except Exception:
+        scopes = {}
+    return [
+        {'value': value, 'match_scope': scopes.get(value, 'text')}
+        for value in values or () if value
+    ]
+
+
+_AGE_REASONS = {
+    'expired': 'age:too_old',
+    'older_than_45_days': 'age:too_old',
+    'undated_older_than_30_days': 'age:too_old',
+}
+
+
+def _dropped_jobs_payload():
+    """Per-job metadata for roles the freshness rules dropped."""
+    out = []
+    for source in ('global', 'local'):
+        config = _config_for(source)
+        for job in db.get_jobs(source):
+            reason = freshness.drop_reason(job)
+            if not reason:
+                continue
+            score, _goods, _bads = score_job(job, config)
+            out.append({
+                'title': job.get('title'),
+                'company': job.get('company'),
+                'url': job.get('url'),
+                'source': source,
+                'origin': job.get('origin') or '',
+                'score': score,
+                'lossReason': _AGE_REASONS.get(reason, 'age:' + reason),
+            })
+    return out
 
 
 def _merge_values(base, extra):
@@ -630,6 +704,7 @@ def _impact(profile, exclude, focus, strictness='balanced', scope='global',
         usable = [job for job in jobs if not _is_blocked(job.get('url', ''))]
         current_config = _config_for(source, strictness)
         current_exclude = _enabled_keywords('exclude', source)
+        current_exclude_scoped = _scoped_excludes_for(current_exclude, source)
         current_focus = _enabled_keywords('focus', source)
 
         if source in targets:
@@ -657,6 +732,7 @@ def _impact(profile, exclude, focus, strictness='balanced', scope='global',
             proposed = current_config
             next_exclude = current_exclude
             next_focus = current_focus
+        next_exclude_scoped = _scoped_excludes_for(next_exclude, source)
 
         def visible(job, config, excludes):
             item = dict(job)
@@ -668,13 +744,16 @@ def _impact(profile, exclude, focus, strictness='balanced', scope='global',
             return any(_matches_skill(text, keyword) for keyword in keywords)
 
         source_before = sum(
-            1 for job in usable if visible(job, current_config, current_exclude)
+            1 for job in usable
+            if visible(job, current_config, current_exclude_scoped)
         )
         source_scoring = sum(
-            1 for job in usable if visible(job, proposed, current_exclude)
+            1 for job in usable
+            if visible(job, proposed, current_exclude_scoped)
         )
         source_after = sum(
-            1 for job in usable if visible(job, proposed, next_exclude)
+            1 for job in usable
+            if visible(job, proposed, next_exclude_scoped)
         )
         per_source[source] = {'before': source_before, 'after': source_after}
         before += source_before
@@ -682,7 +761,7 @@ def _impact(profile, exclude, focus, strictness='balanced', scope='global',
         after += source_after
         for job in usable:
             if (
-                visible(job, proposed, next_exclude)
+                visible(job, proposed, next_exclude_scoped)
                 and focused(job, next_focus)
                 and not focused(job, current_focus)
             ):
@@ -1669,8 +1748,15 @@ class DashboardHandler(BaseHTTPRequestHandler):
             self._respond_json(200, _hn_payload())
         elif path == '/api/jobs':
             _load_jobs_from_db()
-            body = json.dumps(_api_jobs()).encode('utf-8')
+            strictness = parse_qs(urlparse(self.path).query).get(
+                'strictness', ['balanced']
+            )[0]
+            if strictness not in ('strict', 'balanced', 'lenient'):
+                strictness = 'balanced'
+            body = json.dumps(_api_jobs(strictness)).encode('utf-8')
             self._respond(200, body, 'application/json')
+        elif path == '/api/jobs/dropped':
+            self._respond_json(200, _dropped_jobs_payload())
         elif path == '/api/decisions':
             status = parse_qs(urlparse(self.path).query).get('status', [None])[0]
             if status not in ('applied', 'dismissed'):
@@ -1693,8 +1779,12 @@ class DashboardHandler(BaseHTTPRequestHandler):
                 value = data.get('value', '')
                 scope = data.get('scope', 'global')
                 weight_group = data.get('weight_group', data.get('group', ''))
+                match_scope = data.get('match_scope')
                 if value:
-                    db.add_keyword(kw_type, value, weight_group, scope)
+                    db.add_keyword(
+                        kw_type, value, weight_group, scope,
+                        match_scope=match_scope,
+                    )
             except Exception:
                 pass
             self._respond(200, b'{"status":"ok"}', 'application/json')

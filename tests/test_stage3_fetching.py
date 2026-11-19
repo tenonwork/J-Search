@@ -223,8 +223,20 @@ class JobsInKenyaDetailTests(unittest.TestCase):
         html = (FIXTURES / 'jobsinkenya_detail.html').read_text(encoding='utf-8')
         description = local.extract_jobsinkenya_description(html)
         self.assertIn('Business Development & Partnerships Executive', description)
-        self.assertGreater(len(description), 1000)
+        self.assertGreater(len(description), 300)
         self.assertLessEqual(len(description), local.LOCAL_DESCRIPTION_LIMIT)
+
+        # Keep the long-description coverage without committing a long fixture.
+        long_html = (
+            '<article><div class="entry-content">'
+            + '<p>Synthetic description text.</p>' * 80
+            + '</div></article>'
+        )
+        long_description = local.extract_jobsinkenya_description(long_html)
+        self.assertGreater(len(long_description), 1000)
+        self.assertLessEqual(
+            len(long_description), local.LOCAL_DESCRIPTION_LIMIT
+        )
 
     def test_successful_detail_fetch_replaces_the_teaser(self):
         html = (FIXTURES / 'jobsinkenya_detail.html').read_text(encoding='utf-8')

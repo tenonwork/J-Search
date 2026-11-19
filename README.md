@@ -100,6 +100,8 @@ Each row has a `weight_group` (`core_skills`, `ai_skills`, `good_matches`, `pos_
 * `score` — add points only. POS is seeded this way so `pos` scores without highlighting.
 * An empty `weight_group` is visibility only: highlight or hide, with no score change.
 
+Hide rows also have a `match_scope`: `text` (the default) checks the title and description, while `title` checks only the posting title. The keyword editor exposes this per row; the one-time database migration sets the ten legacy role-signal hides (`senior`, `director`, `staff`, `head of`, `vp of`, `recruiter`, `inbound`, `customer support`, `machine learning engineer`, `security engineer`) to `title` and leaves every other row on `text`. A follow-up migration seeds three visibility-only title hides (`tech lead`, `support specialist`, `engineering lead`) with an empty weight group, so they hide matching titles without changing any job's score. `python -m app.db --status` lists both migrations; bare `--revert` disables only the three seeded rows, `--revert match-scopes` reverts the ten legacy scopes, and `--revert all` does both.
+
 Pausing a row stops both its score and its highlight/hide effect. New keywords in a positive group highlight; new dealbreakers hide.
 
 Matching uses explicit ASCII lookarounds at both ends: `(?<![A-Za-z0-9_])term(?![A-Za-z0-9_])`. Plain terms therefore do not match suffixes or prefixes (`postgres` not *postgresql*, `intern` not *internal*, `u.s. citizen` not *u.s. citizenship*), and punctuation terms use the same rule (`c++` not *c++17*, `node.js` not *node.jsx*, `.net` not *.net8*). The Python scorer and the dashboard's highlight/hide filter share this rule. A teaser is scored and filtered from its title only; its short summary is never treated as a description. V2 groups can be scoped to `title`, `body` or `both`. Hard `-40` dealbreaker groups still raise red flags; the soft `-10` degree group only subtracts points. `pos` is an ordinary `pos_skills` term, not a separate hard-coded rule, so it still will not match *position* or *repository*.
@@ -244,12 +246,13 @@ If the endpoint is unreachable, the import fails with a provider-aware message. 
 | `/refresh` | POST | Re-run all scrapers |
 | `/applied` | GET | Applied-jobs tracker page |
 | `/hidden` | GET | Dismissed-jobs tracker page |
-| `/api/jobs` | GET | Scored jobs as JSON, excluding applied/hidden postings. Scores are recomputed on read under each scope's active profile and include `profile_id`, `profileName`, `batch_id`, `fetched_under_profile`, `scored_at`, plus `rankScore` and `regionRestricted` from the location ranker |
+| `/api/jobs` | GET | Scored jobs as JSON, excluding applied/hidden postings. Optional `?strictness=strict\|balanced\|lenient` selects the loss-reason gate. Scores are recomputed on read under each scope's active profile and include `profile_id`, `profileName`, `batch_id`, `fetched_under_profile`, `scored_at`, plus `rankScore` and `regionRestricted` from the location ranker. Each job carries `lossReason` (`exclude:<keyword>`, `redflag:<keyword>`, `score:below-<n>`, or `null` when visible) |
+| `/api/jobs/dropped` | GET | Per-job metadata for freshness-dropped roles, with `lossReason: "age:too_old"` |
 | `/api/hn` | GET | Cached Hacker News snapshot metadata: thread id/title/link, fetch time, role count, freshness, cache age limit and crawl-delay. The roles themselves are Global rows |
 | `/api/hn/refresh` | POST | Start a manual HN snapshot refresh in the background. New roles appear on the next Global run; there is no scheduled polling |
 | `/api/export` | POST | `{"format": "json"\|"docx", "scope": "global"\|"local", "strictness": "...", "sort": "...", "highlight_keywords": [...], "jobs": [...]}` — download the roles currently shown, with descriptions, matches, red flags, fitting highlight keywords and per-result profile/batch metadata |
-| `/api/keywords` | GET | Highlight and hide keywords for both scopes, each with enabled state and weight group. Top-level `focus` and `exclude` mirror Global |
-| `/api/keywords/add` | POST | `{"type": "focus"\|"exclude"\|"score", "value": "...", "scope": "global"\|"local", "weight_group": "core_skills"\|...}` |
+| `/api/keywords` | GET | Highlight and hide keywords for both scopes, each with enabled state, weight group and `match_scope`. Top-level `focus` and `exclude` mirror Global |
+| `/api/keywords/add` | POST | `{"type": "focus"\|"exclude"\|"score", "value": "...", "scope": "global"\|"local", "weight_group": "core_skills"\|..., "match_scope": "text"\|"title"}` |
 | `/api/keywords/state` | POST | `{"type": "...", "scope": "global"\|"local", "states": {"keyword": true\|false}}` — pause/enable without deleting |
 | `/api/keywords/delete` | POST | `{"type": "...", "scope": "global"\|"local", "values": ["..."]}` |
 | `/api/keyword-workspace` | GET | Shared weights, defaults, the five group definitions, and every keyword row for both scopes |
@@ -281,7 +284,7 @@ If the endpoint is unreachable, the import fails with a provider-aware message. 
 
 | Table | Columns |
 | :-- | :-- |
-| `keywords` | `id`, `scope` (`global`/`local`), `value`, `weight_group` (one of the five groups, or empty), `type` (`focus`/`exclude`/`score`), `enabled` (1 = active, 0 = paused) — unique on `(scope, value)` |
+| `keywords` | `id`, `scope` (`global`/`local`), `value`, `weight_group` (one of the five groups, or empty), `type` (`focus`/`exclude`/`score`), `enabled` (1 = active, 0 = paused), `match_scope` (`text` or `title`, default `text`) — unique on `(scope, value)` |
 | `settings` | `key` (primary key), `value` (JSON), `updated_at` — shared scoring weights, `keyword_workspace_version`, `active_profile`, `latest_batch`, candidate profile and watched local sources |
 | `jobs` | `id`, `title`, `company`, `location`, `url` (unique), `description`, `source`, `score`, `matches`, `redflags`, `teaser`, `fetched_at` (first seen; preserved on re-fetch), `batch_id`, `fetched_under_profile`, `origin`, `posted_at`, `expires_at` |
 | `batch_stats` | `batch_id`, `source` (primary key together), `fetched`, `dropped_expired`, `dropped_age`, `kept`, `strict`, `redflag`, `below10`, `error`, `created_at` - per-source run table; re-running a batch id replaces its rows |
@@ -307,6 +310,8 @@ Decision snapshots (title, company, score, profile name, etc.) are stored alongs
 **Third-party listings:** Global roles come from public Jobicy, Himalayas, Remote OK, Working Nomads and We Work Remotely endpoints, seeded company ATS boards (Ashby, Greenhouse and Lever), and the public Hacker News “Who is hiring?” threads via Algolia. J-Search stores and displays them only on your machine, keeps the source name and home-page link visible in the dashboard footer, and links every card to the original posting. It does not republish or redistribute listings, and it never fetches an application page. Source terms, robots rules, attribution requirements and removal reasons are recorded in [`docs/SOURCES.md`](docs/SOURCES.md).
 
 The `data/` and `output/` directories are created automatically on first run, so a fresh clone works without them. Keep any database backups outside the repository.
+
+**Test fixtures:** committed fixtures are synthetic or minimal. They keep the parser keys, selectors, companies, titles and source links the tests need, but not full posting text or contact details. Job descriptions in `tests/fixtures/visibility/jobs.json` are synthetic and capped at 500 characters; `tests/test_fixture_policy.py` enforces the cap and rejects email addresses and phone numbers. `tests/fixtures/visibility/build_from_db.py` regenerates the synthetic fixtures locally; `--full-local` writes stored descriptions only under the gitignored `tests/fixtures/visibility/.local/` directory. Earlier public commits may still contain older fixture copies with longer text; removing those from published history would require a rewrite and force-push.
 
 ## Getting Started
 

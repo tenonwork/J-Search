@@ -59,6 +59,11 @@ const BEHAVIORS = [
   { value: 'score', label: 'Score only', hint: 'Score only' },
 ];
 
+const MATCH_SCOPES = [
+  { value: 'text', label: 'Full text', hint: 'Match the title and description' },
+  { value: 'title', label: 'Title', hint: 'Match the title only' },
+];
+
 function signed(value) {
   if (value > 0) return `+${value}`;
   if (value < 0) return `−${Math.abs(value)}`;
@@ -91,6 +96,7 @@ function normalizeRow(row) {
     weight_group: weightGroup,
     type,
     enabled: row.enabled !== false,
+    match_scope: row.match_scope === 'title' ? 'title' : 'text',
   };
 }
 
@@ -147,6 +153,21 @@ function RowControls({ row, groups, onChange, onDelete }) {
           </option>
         ))}
       </select>
+      {row.type === 'exclude' && (
+        <select
+          value={row.match_scope || 'text'}
+          onChange={(event) => onChange({ match_scope: event.target.value })}
+          aria-label={`Match scope for ${row.value}`}
+          title={MATCH_SCOPES.find((item) => item.value === row.match_scope)?.hint}
+          className="h-6 shrink-0 rounded border border-white/[0.07] bg-[#0d1320] px-1 text-[9px] text-slate-400 focus:border-cyan-400/40 focus:outline-none"
+        >
+          {MATCH_SCOPES.map((item) => (
+            <option value={item.value} key={item.value}>
+              {item.label}
+            </option>
+          ))}
+        </select>
+      )}
       {weighted && (
         <select
           value={row.weight_group}
@@ -185,6 +206,7 @@ export default function KeywordWorkspaceModal({ defaultScope = 'global', onClose
   const [value, setValue] = useState('');
   const [newGroup, setNewGroup] = useState('core_skills');
   const [newType, setNewType] = useState('focus');
+  const [newMatchScope, setNewMatchScope] = useState('text');
   const [addError, setAddError] = useState('');
   const [loadError, setLoadError] = useState('');
   const [saveError, setSaveError] = useState('');
@@ -287,7 +309,13 @@ export default function KeywordWorkspaceModal({ defaultScope = 'global', onClose
       ...current,
       [scope]: [
         ...current[scope],
-        { value: clean, weight_group: newGroup, type, enabled: true },
+        {
+          value: clean,
+          weight_group: newGroup,
+          type,
+          enabled: true,
+          match_scope: type === 'exclude' ? newMatchScope : 'text',
+        },
       ],
     }));
     setValue('');
@@ -460,6 +488,20 @@ export default function KeywordWorkspaceModal({ defaultScope = 'global', onClose
                   </option>
                 ))}
               </select>
+              {newType === 'exclude' && (
+                <select
+                  value={newMatchScope}
+                  onChange={(event) => setNewMatchScope(event.target.value)}
+                  aria-label="Match scope for the new keyword"
+                  className="select-dark h-9 shrink-0 py-0 text-[10px] lg:w-[120px]"
+                >
+                  {MATCH_SCOPES.map((item) => (
+                    <option value={item.value} key={item.value}>
+                      {item.label}
+                    </option>
+                  ))}
+                </select>
+              )}
               <button type="submit" className="btn btn-primary btn-sm shrink-0" disabled={!value.trim()}>
                 <Plus className="h-3.5 w-3.5" />
                 Add
@@ -640,6 +682,21 @@ export default function KeywordWorkspaceModal({ defaultScope = 'global', onClose
                       <option value="focus">Highlight</option>
                       <option value="exclude">Hide</option>
                     </select>
+                    {row.type === 'exclude' && (
+                      <select
+                        value={row.match_scope || 'text'}
+                        onChange={(event) => updateRow(row, { match_scope: event.target.value })}
+                        aria-label={`Match scope for ${row.value}`}
+                        title={MATCH_SCOPES.find((item) => item.value === row.match_scope)?.hint}
+                        className="h-6 shrink-0 rounded border border-white/[0.07] bg-[#0d1320] px-1 text-[9px] text-slate-400 focus:border-cyan-400/40 focus:outline-none"
+                      >
+                        {MATCH_SCOPES.map((item) => (
+                          <option value={item.value} key={item.value}>
+                            {item.label}
+                          </option>
+                        ))}
+                      </select>
+                    )}
                     <select
                       value=""
                       onChange={(event) => updateRow(row, { weight_group: event.target.value })}

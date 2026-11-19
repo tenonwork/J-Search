@@ -1,0 +1,1018 @@
+[
+  {
+    "scope": "global",
+    "value": "10+ years",
+    "weight_group": "dealbreakers",
+    "type": "exclude",
+    "enabled": true,
+    "match_scope": "text"
+  },
+  {
+    "scope": "global",
+    "value": "5+ years",
+    "weight_group": "dealbreakers",
+    "type": "exclude",
+    "enabled": true,
+    "match_scope": "text"
+  },
+  {
+    "scope": "global",
+    "value": "6+ years",
+    "weight_group": "dealbreakers",
+    "type": "exclude",
+    "enabled": true,
+    "match_scope": "text"
+  },
+  {
+    "scope": "global",
+    "value": "7+ years",
+    "weight_group": "dealbreakers",
+    "type": "exclude",
+    "enabled": true,
+    "match_scope": "text"
+  },
+  {
+    "scope": "global",
+    "value": "8+ years",
+    "weight_group": "dealbreakers",
+    "type": "exclude",
+    "enabled": true,
+    "match_scope": "text"
+  },
+  {
+    "scope": "global",
+    "value": "account executive",
+    "weight_group": "dealbreakers",
+    "type": "exclude",
+    "enabled": true,
+    "match_scope": "text"
+  },
+  {
+    "scope": "global",
+    "value": "active clearance",
+    "weight_group": "dealbreakers",
+    "type": "exclude",
+    "enabled": true,
+    "match_scope": "text"
+  },
+  {
+    "scope": "global",
+    "value": "africa",
+    "weight_group": "good_matches",
+    "type": "focus",
+    "enabled": true,
+    "match_scope": "text"
+  },
+  {
+    "scope": "global",
+    "value": "agentic",
+    "weight_group": "ai_skills",
+    "type": "focus",
+    "enabled": true,
+    "match_scope": "text"
+  },
+  {
+    "scope": "global",
+    "value": "ai agent",
+    "weight_group": "ai_skills",
+    "type": "focus",
+    "enabled": true,
+    "match_scope": "text"
+  },
+  {
+    "scope": "global",
+    "value": "ai agents",
+    "weight_group": "ai_skills",
+    "type": "focus",
+    "enabled": true,
+    "match_scope": "text"
+  },
+  {
+    "scope": "global",
+    "value": "ai trainer",
+    "weight_group": "dealbreakers",
+    "type": "exclude",
+    "enabled": true,
+    "match_scope": "text"
+  },
+  {
+    "scope": "global",
+    "value": "ai-assisted development",
+    "weight_group": "ai_skills",
+    "type": "focus",
+    "enabled": true,
+    "match_scope": "text"
+  },
+  {
+    "scope": "global",
+    "value": "americas only",
+    "weight_group": "dealbreakers",
+    "type": "exclude",
+    "enabled": true,
+    "match_scope": "text"
+  },
+  {
+    "scope": "global",
+    "value": "anywhere",
+    "weight_group": "good_matches",
+    "type": "focus",
+    "enabled": true,
+    "match_scope": "text"
+  },
+  {
+    "scope": "global",
+    "value": "automation engineer",
+    "weight_group": "ai_skills",
+    "type": "focus",
+    "enabled": true,
+    "match_scope": "text"
+  },
+  {
+    "scope": "global",
+    "value": "backend",
+    "weight_group": "core_skills",
+    "type": "focus",
+    "enabled": true,
+    "match_scope": "text"
+  },
+  {
+    "scope": "global",
+    "value": "bilingual",
+    "weight_group": "dealbreakers",
+    "type": "exclude",
+    "enabled": true,
+    "match_scope": "text"
+  },
+  {
+    "scope": "global",
+    "value": "chief executive",
+    "weight_group": "dealbreakers",
+    "type": "exclude",
+    "enabled": true,
+    "match_scope": "text"
+  },
+  {
+    "scope": "global",
+    "value": "chief technology officer",
+    "weight_group": "dealbreakers",
+    "type": "exclude",
+    "enabled": true,
+    "match_scope": "text"
+  },
+  {
+    "scope": "global",
+    "value": "claude",
+    "weight_group": "ai_skills",
+    "type": "focus",
+    "enabled": true,
+    "match_scope": "text"
+  },
+  {
+    "scope": "global",
+    "value": "claude code",
+    "weight_group": "ai_skills",
+    "type": "focus",
+    "enabled": true,
+    "match_scope": "text"
+  },
+  {
+    "scope": "global",
+    "value": "clearance required",
+    "weight_group": "dealbreakers",
+    "type": "exclude",
+    "enabled": true,
+    "match_scope": "text"
+  },
+  {
+    "scope": "global",
+    "value": "code review",
+    "weight_group": "core_skills",
+    "type": "focus",
+    "enabled": true,
+    "match_scope": "text"
+  },
+  {
+    "scope": "global",
+    "value": "computer vision",
+    "weight_group": "dealbreakers",
+    "type": "exclude",
+    "enabled": true,
+    "match_scope": "text"
+  },
+  {
+    "scope": "global",
+    "value": "content reviewer",
+    "weight_group": "dealbreakers",
+    "type": "exclude",
+    "enabled": true,
+    "match_scope": "text"
+  },
+  {
+    "scope": "global",
+    "value": "contract position",
+    "weight_group": "good_matches",
+    "type": "focus",
+    "enabled": true,
+    "match_scope": "text"
+  },
+  {
+    "scope": "global",
+    "value": "contract role",
+    "weight_group": "good_matches",
+    "type": "focus",
+    "enabled": true,
+    "match_scope": "text"
+  },
+  {
+    "scope": "global",
+    "value": "contractor",
+    "weight_group": "good_matches",
+    "type": "focus",
+    "enabled": true,
+    "match_scope": "text"
+  },
+  {
+    "scope": "global",
+    "value": "customer support",
+    "weight_group": "dealbreakers",
+    "type": "exclude",
+    "enabled": true,
+    "match_scope": "title"
+  },
+  {
+    "scope": "global",
+    "value": "data scientist",
+    "weight_group": "dealbreakers",
+    "type": "exclude",
+    "enabled": true,
+    "match_scope": "text"
+  },
+  {
+    "scope": "global",
+    "value": "director",
+    "weight_group": "dealbreakers",
+    "type": "exclude",
+    "enabled": true,
+    "match_scope": "title"
+  },
+  {
+    "scope": "global",
+    "value": "dod",
+    "weight_group": "dealbreakers",
+    "type": "exclude",
+    "enabled": true,
+    "match_scope": "text"
+  },
+  {
+    "scope": "global",
+    "value": "electron",
+    "weight_group": "ai_skills",
+    "type": "focus",
+    "enabled": true,
+    "match_scope": "text"
+  },
+  {
+    "scope": "global",
+    "value": "emea",
+    "weight_group": "good_matches",
+    "type": "focus",
+    "enabled": true,
+    "match_scope": "text"
+  },
+  {
+    "scope": "global",
+    "value": "engineering lead",
+    "weight_group": "",
+    "type": "exclude",
+    "enabled": true,
+    "match_scope": "title"
+  },
+  {
+    "scope": "global",
+    "value": "expo",
+    "weight_group": "ai_skills",
+    "type": "focus",
+    "enabled": true,
+    "match_scope": "text"
+  },
+  {
+    "scope": "global",
+    "value": "fixed-term contract",
+    "weight_group": "good_matches",
+    "type": "focus",
+    "enabled": true,
+    "match_scope": "text"
+  },
+  {
+    "scope": "global",
+    "value": "forward deployed",
+    "weight_group": "ai_skills",
+    "type": "focus",
+    "enabled": true,
+    "match_scope": "text"
+  },
+  {
+    "scope": "global",
+    "value": "founding engineer",
+    "weight_group": "ai_skills",
+    "type": "focus",
+    "enabled": true,
+    "match_scope": "text"
+  },
+  {
+    "scope": "global",
+    "value": "freelance",
+    "weight_group": "good_matches",
+    "type": "focus",
+    "enabled": true,
+    "match_scope": "text"
+  },
+  {
+    "scope": "global",
+    "value": "full-stack",
+    "weight_group": "core_skills",
+    "type": "focus",
+    "enabled": true,
+    "match_scope": "text"
+  },
+  {
+    "scope": "global",
+    "value": "fullstack",
+    "weight_group": "core_skills",
+    "type": "focus",
+    "enabled": true,
+    "match_scope": "text"
+  },
+  {
+    "scope": "global",
+    "value": "function calling",
+    "weight_group": "ai_skills",
+    "type": "focus",
+    "enabled": true,
+    "match_scope": "text"
+  },
+  {
+    "scope": "global",
+    "value": "graduate program",
+    "weight_group": "dealbreakers",
+    "type": "exclude",
+    "enabled": true,
+    "match_scope": "text"
+  },
+  {
+    "scope": "global",
+    "value": "head of",
+    "weight_group": "dealbreakers",
+    "type": "exclude",
+    "enabled": true,
+    "match_scope": "title"
+  },
+  {
+    "scope": "global",
+    "value": "hybrid",
+    "weight_group": "dealbreakers",
+    "type": "exclude",
+    "enabled": true,
+    "match_scope": "text"
+  },
+  {
+    "scope": "global",
+    "value": "inbound",
+    "weight_group": "dealbreakers",
+    "type": "exclude",
+    "enabled": true,
+    "match_scope": "title"
+  },
+  {
+    "scope": "global",
+    "value": "instructor",
+    "weight_group": "dealbreakers",
+    "type": "exclude",
+    "enabled": true,
+    "match_scope": "text"
+  },
+  {
+    "scope": "global",
+    "value": "integration engineer",
+    "weight_group": "ai_skills",
+    "type": "focus",
+    "enabled": true,
+    "match_scope": "text"
+  },
+  {
+    "scope": "global",
+    "value": "integrations",
+    "weight_group": "ai_skills",
+    "type": "focus",
+    "enabled": true,
+    "match_scope": "text"
+  },
+  {
+    "scope": "global",
+    "value": "intern",
+    "weight_group": "dealbreakers",
+    "type": "exclude",
+    "enabled": true,
+    "match_scope": "text"
+  },
+  {
+    "scope": "global",
+    "value": "internal tools",
+    "weight_group": "ai_skills",
+    "type": "focus",
+    "enabled": true,
+    "match_scope": "text"
+  },
+  {
+    "scope": "global",
+    "value": "interns",
+    "weight_group": "dealbreakers",
+    "type": "exclude",
+    "enabled": true,
+    "match_scope": "text"
+  },
+  {
+    "scope": "global",
+    "value": "internship",
+    "weight_group": "dealbreakers",
+    "type": "exclude",
+    "enabled": true,
+    "match_scope": "text"
+  },
+  {
+    "scope": "global",
+    "value": "javascript",
+    "weight_group": "core_skills",
+    "type": "focus",
+    "enabled": true,
+    "match_scope": "text"
+  },
+  {
+    "scope": "global",
+    "value": "language specialist",
+    "weight_group": "dealbreakers",
+    "type": "exclude",
+    "enabled": true,
+    "match_scope": "text"
+  },
+  {
+    "scope": "global",
+    "value": "latam only",
+    "weight_group": "dealbreakers",
+    "type": "exclude",
+    "enabled": true,
+    "match_scope": "text"
+  },
+  {
+    "scope": "global",
+    "value": "licensed nurse",
+    "weight_group": "dealbreakers",
+    "type": "exclude",
+    "enabled": true,
+    "match_scope": "text"
+  },
+  {
+    "scope": "global",
+    "value": "licensed practitioner",
+    "weight_group": "dealbreakers",
+    "type": "exclude",
+    "enabled": true,
+    "match_scope": "text"
+  },
+  {
+    "scope": "global",
+    "value": "licensed therapist",
+    "weight_group": "dealbreakers",
+    "type": "exclude",
+    "enabled": true,
+    "match_scope": "text"
+  },
+  {
+    "scope": "global",
+    "value": "llm",
+    "weight_group": "ai_skills",
+    "type": "focus",
+    "enabled": true,
+    "match_scope": "text"
+  },
+  {
+    "scope": "global",
+    "value": "machine learning engineer",
+    "weight_group": "dealbreakers",
+    "type": "exclude",
+    "enabled": true,
+    "match_scope": "title"
+  },
+  {
+    "scope": "global",
+    "value": "marketing manager",
+    "weight_group": "dealbreakers",
+    "type": "exclude",
+    "enabled": true,
+    "match_scope": "text"
+  },
+  {
+    "scope": "global",
+    "value": "marketing specialist",
+    "weight_group": "dealbreakers",
+    "type": "exclude",
+    "enabled": true,
+    "match_scope": "text"
+  },
+  {
+    "scope": "global",
+    "value": "mcp",
+    "weight_group": "ai_skills",
+    "type": "focus",
+    "enabled": true,
+    "match_scope": "text"
+  },
+  {
+    "scope": "global",
+    "value": "mid level",
+    "weight_group": "good_matches",
+    "type": "focus",
+    "enabled": true,
+    "match_scope": "text"
+  },
+  {
+    "scope": "global",
+    "value": "mid-level",
+    "weight_group": "good_matches",
+    "type": "focus",
+    "enabled": true,
+    "match_scope": "text"
+  },
+  {
+    "scope": "global",
+    "value": "mobile developer",
+    "weight_group": "ai_skills",
+    "type": "focus",
+    "enabled": true,
+    "match_scope": "text"
+  },
+  {
+    "scope": "global",
+    "value": "model context protocol",
+    "weight_group": "ai_skills",
+    "type": "focus",
+    "enabled": true,
+    "match_scope": "text"
+  },
+  {
+    "scope": "global",
+    "value": "must be located in",
+    "weight_group": "dealbreakers",
+    "type": "exclude",
+    "enabled": true,
+    "match_scope": "text"
+  },
+  {
+    "scope": "global",
+    "value": "must reside",
+    "weight_group": "dealbreakers",
+    "type": "exclude",
+    "enabled": true,
+    "match_scope": "text"
+  },
+  {
+    "scope": "global",
+    "value": "native speaker",
+    "weight_group": "dealbreakers",
+    "type": "exclude",
+    "enabled": true,
+    "match_scope": "text"
+  },
+  {
+    "scope": "global",
+    "value": "new grad",
+    "weight_group": "dealbreakers",
+    "type": "exclude",
+    "enabled": true,
+    "match_scope": "text"
+  },
+  {
+    "scope": "global",
+    "value": "node.js",
+    "weight_group": "core_skills",
+    "type": "focus",
+    "enabled": true,
+    "match_scope": "text"
+  },
+  {
+    "scope": "global",
+    "value": "north america only",
+    "weight_group": "dealbreakers",
+    "type": "exclude",
+    "enabled": true,
+    "match_scope": "text"
+  },
+  {
+    "scope": "global",
+    "value": "nurse",
+    "weight_group": "dealbreakers",
+    "type": "exclude",
+    "enabled": true,
+    "match_scope": "text"
+  },
+  {
+    "scope": "global",
+    "value": "offline-first",
+    "weight_group": "ai_skills",
+    "type": "focus",
+    "enabled": true,
+    "match_scope": "text"
+  },
+  {
+    "scope": "global",
+    "value": "people ops",
+    "weight_group": "dealbreakers",
+    "type": "exclude",
+    "enabled": true,
+    "match_scope": "text"
+  },
+  {
+    "scope": "global",
+    "value": "performance optimization",
+    "weight_group": "core_skills",
+    "type": "focus",
+    "enabled": true,
+    "match_scope": "text"
+  },
+  {
+    "scope": "global",
+    "value": "phd",
+    "weight_group": "dealbreakers",
+    "type": "exclude",
+    "enabled": true,
+    "match_scope": "text"
+  },
+  {
+    "scope": "global",
+    "value": "pos",
+    "weight_group": "pos_skills",
+    "type": "score",
+    "enabled": false,
+    "match_scope": "text"
+  },
+  {
+    "scope": "global",
+    "value": "postgres",
+    "weight_group": "ai_skills",
+    "type": "focus",
+    "enabled": true,
+    "match_scope": "text"
+  },
+  {
+    "scope": "global",
+    "value": "postgresql",
+    "weight_group": "ai_skills",
+    "type": "focus",
+    "enabled": true,
+    "match_scope": "text"
+  },
+  {
+    "scope": "global",
+    "value": "praktikum",
+    "weight_group": "dealbreakers",
+    "type": "exclude",
+    "enabled": true,
+    "match_scope": "text"
+  },
+  {
+    "scope": "global",
+    "value": "principal",
+    "weight_group": "dealbreakers",
+    "type": "exclude",
+    "enabled": true,
+    "match_scope": "text"
+  },
+  {
+    "scope": "global",
+    "value": "python",
+    "weight_group": "ai_skills",
+    "type": "exclude",
+    "enabled": false,
+    "match_scope": "text"
+  },
+  {
+    "scope": "global",
+    "value": "qa engineer",
+    "weight_group": "dealbreakers",
+    "type": "exclude",
+    "enabled": true,
+    "match_scope": "text"
+  },
+  {
+    "scope": "global",
+    "value": "react",
+    "weight_group": "core_skills",
+    "type": "focus",
+    "enabled": true,
+    "match_scope": "text"
+  },
+  {
+    "scope": "global",
+    "value": "react native",
+    "weight_group": "ai_skills",
+    "type": "focus",
+    "enabled": true,
+    "match_scope": "text"
+  },
+  {
+    "scope": "global",
+    "value": "recruiter",
+    "weight_group": "dealbreakers",
+    "type": "exclude",
+    "enabled": true,
+    "match_scope": "title"
+  },
+  {
+    "scope": "global",
+    "value": "remote",
+    "weight_group": "good_matches",
+    "type": "focus",
+    "enabled": true,
+    "match_scope": "text"
+  },
+  {
+    "scope": "global",
+    "value": "row level security",
+    "weight_group": "ai_skills",
+    "type": "focus",
+    "enabled": true,
+    "match_scope": "text"
+  },
+  {
+    "scope": "global",
+    "value": "sales representative",
+    "weight_group": "dealbreakers",
+    "type": "exclude",
+    "enabled": true,
+    "match_scope": "text"
+  },
+  {
+    "scope": "global",
+    "value": "secret clearance",
+    "weight_group": "dealbreakers",
+    "type": "exclude",
+    "enabled": true,
+    "match_scope": "text"
+  },
+  {
+    "scope": "global",
+    "value": "security engineer",
+    "weight_group": "dealbreakers",
+    "type": "exclude",
+    "enabled": true,
+    "match_scope": "title"
+  },
+  {
+    "scope": "global",
+    "value": "senior",
+    "weight_group": "dealbreakers",
+    "type": "exclude",
+    "enabled": true,
+    "match_scope": "title"
+  },
+  {
+    "scope": "global",
+    "value": "smart contract",
+    "weight_group": "dealbreakers",
+    "type": "exclude",
+    "enabled": true,
+    "match_scope": "text"
+  },
+  {
+    "scope": "global",
+    "value": "solidity",
+    "weight_group": "dealbreakers",
+    "type": "exclude",
+    "enabled": true,
+    "match_scope": "text"
+  },
+  {
+    "scope": "global",
+    "value": "solutions engineer",
+    "weight_group": "ai_skills",
+    "type": "focus",
+    "enabled": true,
+    "match_scope": "text"
+  },
+  {
+    "scope": "global",
+    "value": "sql",
+    "weight_group": "core_skills",
+    "type": "focus",
+    "enabled": true,
+    "match_scope": "text"
+  },
+  {
+    "scope": "global",
+    "value": "sqlite",
+    "weight_group": "ai_skills",
+    "type": "focus",
+    "enabled": true,
+    "match_scope": "text"
+  },
+  {
+    "scope": "global",
+    "value": "staff",
+    "weight_group": "dealbreakers",
+    "type": "exclude",
+    "enabled": true,
+    "match_scope": "title"
+  },
+  {
+    "scope": "global",
+    "value": "supabase",
+    "weight_group": "ai_skills",
+    "type": "focus",
+    "enabled": true,
+    "match_scope": "text"
+  },
+  {
+    "scope": "global",
+    "value": "support specialist",
+    "weight_group": "",
+    "type": "exclude",
+    "enabled": true,
+    "match_scope": "title"
+  },
+  {
+    "scope": "global",
+    "value": "tech lead",
+    "weight_group": "",
+    "type": "exclude",
+    "enabled": true,
+    "match_scope": "title"
+  },
+  {
+    "scope": "global",
+    "value": "test engineer",
+    "weight_group": "dealbreakers",
+    "type": "exclude",
+    "enabled": true,
+    "match_scope": "text"
+  },
+  {
+    "scope": "global",
+    "value": "therapist",
+    "weight_group": "dealbreakers",
+    "type": "exclude",
+    "enabled": true,
+    "match_scope": "text"
+  },
+  {
+    "scope": "global",
+    "value": "tool use",
+    "weight_group": "ai_skills",
+    "type": "focus",
+    "enabled": true,
+    "match_scope": "text"
+  },
+  {
+    "scope": "global",
+    "value": "translator",
+    "weight_group": "dealbreakers",
+    "type": "exclude",
+    "enabled": true,
+    "match_scope": "text"
+  },
+  {
+    "scope": "global",
+    "value": "ts/sci",
+    "weight_group": "dealbreakers",
+    "type": "exclude",
+    "enabled": true,
+    "match_scope": "text"
+  },
+  {
+    "scope": "global",
+    "value": "typescript",
+    "weight_group": "core_skills",
+    "type": "focus",
+    "enabled": true,
+    "match_scope": "text"
+  },
+  {
+    "scope": "global",
+    "value": "u.s. citizen",
+    "weight_group": "dealbreakers",
+    "type": "exclude",
+    "enabled": true,
+    "match_scope": "text"
+  },
+  {
+    "scope": "global",
+    "value": "u.s. citizenship",
+    "weight_group": "dealbreakers",
+    "type": "exclude",
+    "enabled": true,
+    "match_scope": "text"
+  },
+  {
+    "scope": "global",
+    "value": "u.s. only",
+    "weight_group": "dealbreakers",
+    "type": "exclude",
+    "enabled": true,
+    "match_scope": "text"
+  },
+  {
+    "scope": "global",
+    "value": "uk only",
+    "weight_group": "dealbreakers",
+    "type": "exclude",
+    "enabled": true,
+    "match_scope": "text"
+  },
+  {
+    "scope": "global",
+    "value": "united states only",
+    "weight_group": "dealbreakers",
+    "type": "exclude",
+    "enabled": true,
+    "match_scope": "text"
+  },
+  {
+    "scope": "global",
+    "value": "us citizen",
+    "weight_group": "dealbreakers",
+    "type": "exclude",
+    "enabled": true,
+    "match_scope": "text"
+  },
+  {
+    "scope": "global",
+    "value": "us citizenship",
+    "weight_group": "dealbreakers",
+    "type": "exclude",
+    "enabled": true,
+    "match_scope": "text"
+  },
+  {
+    "scope": "global",
+    "value": "us only",
+    "weight_group": "dealbreakers",
+    "type": "exclude",
+    "enabled": true,
+    "match_scope": "text"
+  },
+  {
+    "scope": "global",
+    "value": "us-only",
+    "weight_group": "dealbreakers",
+    "type": "exclude",
+    "enabled": true,
+    "match_scope": "text"
+  },
+  {
+    "scope": "global",
+    "value": "vice president",
+    "weight_group": "dealbreakers",
+    "type": "exclude",
+    "enabled": true,
+    "match_scope": "text"
+  },
+  {
+    "scope": "global",
+    "value": "vp of",
+    "weight_group": "dealbreakers",
+    "type": "exclude",
+    "enabled": true,
+    "match_scope": "title"
+  },
+  {
+    "scope": "global",
+    "value": "werkstudent",
+    "weight_group": "dealbreakers",
+    "type": "exclude",
+    "enabled": true,
+    "match_scope": "text"
+  },
+  {
+    "scope": "global",
+    "value": "work authorization",
+    "weight_group": "dealbreakers",
+    "type": "exclude",
+    "enabled": true,
+    "match_scope": "text"
+  },
+  {
+    "scope": "global",
+    "value": "working student",
+    "weight_group": "dealbreakers",
+    "type": "exclude",
+    "enabled": true,
+    "match_scope": "text"
+  },
+  {
+    "scope": "global",
+    "value": "worldwide",
+    "weight_group": "good_matches",
+    "type": "focus",
+    "enabled": true,
+    "match_scope": "text"
+  }
+]

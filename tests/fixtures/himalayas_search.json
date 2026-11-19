@@ -2,7 +2,7 @@
   "jobs": [
     {
       "title": "Remote AI Security Engineer, LLM Vulnerabilities (contract)",
-      "excerpt": "Pay: $20 per hour, 20 or 40 hours a week for about 4 weeks, with 4 hours overlapping US Pacific time.",
+      "excerpt": "Synthetic contract role for an AI security engineer.",
       "companyName": "RustLabs",
       "companySlug": "rustlabs",
       "companyLogo": "",
@@ -65,7 +65,7 @@
       "parentCategories": [
         "Developer"
       ],
-      "description": "<p>Pay: $20 per hour, 20 or 40 hours a week for about 4 weeks, with 4 hours overlapping US Pacific time.</p><p></p><p>You'll build small LLM agent and RAG codebases with realistic security flaws (sensitive information disclosure, excessive agency) plus fixed versions, then trace, annotate and write tests for each finding.</p><p></p><p>You need: security experience (application security, secure code review, penetration testing or security engineering) and Python or TypeScript. Hands-on work with LLM agents, RAG or MCP is a strong plus. A LinkedIn profile.</p><p></p><p>Open to people based in Bangladesh, Brazil, Colombia, Egypt, Ghana, India, Indonesia, Nigeria, Turkey and the United States.</p><p></p><p>If you have applied to this work through another agency or directly with the hiring partner in the last 3 months, please don't apply again.</p><p>Originally posted on <a href=\"https://himalayas.app\">Himalayas</a></p>",
+      "description": "<p>Synthetic contract role focused on LLM security review, Python, and TypeScript. Remote.</p>",
       "pubDate": 1794111616,
       "expiryDate": 1796695842,
       "applicationLink": "https://himalayas.app/companies/rustlabs/jobs/remote-ai-security-engineer-llm-vulnerabilities-contract?utm_source=api",
@@ -73,7 +73,7 @@
     },
     {
       "title": "Software Engineer (Electron.js)",
-      "excerpt": "Job Title: Software Engineer (Electron. js) Job Type: Full-time Location: Remote The Role We’re building high-fidelity productivity infrastructure for a globally distributed workforce—software that operates quietly, reliably, and intelligently in the background.",
+      "excerpt": "Synthetic full-time role for an Electron.js software engineer.",
       "companyName": "micro1",
       "companySlug": "micro1",
       "companyLogo": "https://cdn-images.himalayas.app/91oa56akgt3qjqc1nh3uoruub40c",
@@ -134,7 +134,7 @@
       "parentCategories": [
         "Developer"
       ],
-      "description": "<p><strong>Job Title: </strong>Software Engineer (Electron.js)</p><p><strong>Job Type: </strong>Full-time</p><h3>Location: Remote</h3><p></p><p><strong>The Role</strong></p><p><strong>We’re building high-fidelity productivity infrastructure for a globally distributed workforce—software that operates quietly, reliably, and intelligently in the background. As a Software Engineer focused on desktop systems, you’ll help design and scale a cross-platform time intelligence application (MacOS + Windows) used daily by thousands of professionals.</strong></p><h3><strong>What You’ll Work On</strong></h3><ol>\n<li><strong>Architect and evolve a cross-platform desktop agent using Electron.js, optimized for performance and minimal resource footprint.</strong></li>\n<li><strong>Build real-time timekeeping systems with precise event tracking and background execution.</strong></li>\n<li><strong>Design and implement system-level signal collection (keyboard, mouse, app usage) with strong privacy and efficiency guarantees.</strong></li>\n<li><strong>Develop offline-first data pipelines with reliable background sync and conflict resolution.</strong></li>\n<li><strong>Integrate with distributed backend services and internal APIs to enable analytics and reporting.</strong></li>\n<li><strong>Continuously improve runtime performance, memory efficiency, and fault tolerance.</strong></li>\n<li><strong>Collaborate with product, design, and backend teams to ship features that directly impact user productivity.</strong></li>\n</ol><h3><strong>What We're Looking For</strong></h3><ol>\n<li><strong>3+ years building production-grade desktop applications with Electron.js.</strong></li>\n<li><strong>Strong proficiency in JavaScript/TypeScript and Node.js.</strong></li>\n<li><strong>Experience designing cross-platform systems (MacOS + Windows) with consistent behavior.</strong></li>\n<li><strong>Hands-on work with real-time tracking, event streams, or activity monitoring systems.</strong></li>\n<li><strong>Familiarity with OS-level APIs for capturing user/system interactions.</strong></li>\n<li><strong>Deep understanding of performance optimization in desktop environments.</strong></li>\n<li><strong>Strong debugging skills and ability to reason about edge cases in distributed/offline systems.</strong></li>\n</ol><h3><strong>Preferred</strong></h3><ol>\n<li><strong>Experience building productivity, monitoring, or telemetry-driven applications.</strong></li>\n<li><strong>Knowledge of native OS integrations (permissions, background processes, system hooks).</strong></li>\n<li><strong>Understanding of security and privacy considerations in user activity tracking.</strong></li>\n<li><strong>Familiarity with auto-update systems and release management in Electron.</strong></li>\n</ol><p>Originally posted on <a href=\"https://himalayas.app\">Himalayas</a></p>",
+      "description": "<p>Synthetic full-time role building a cross-platform Electron.js desktop application with JavaScript and TypeScript.</p>",
       "pubDate": 1794014757,
       "expiryDate": 1799198756,
       "applicationLink": "https://himalayas.app/companies/micro1/jobs/software-engineer-electron-js-5954044927?utm_source=api",

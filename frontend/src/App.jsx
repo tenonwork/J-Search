@@ -17,6 +17,7 @@ import {
   enabledValues,
   isFocused,
   keywordsForScope,
+  lossReason,
   matchingHighlights,
   passesFilters,
   sortJobs,
@@ -131,7 +132,7 @@ export default function App({ bootstrap }) {
 
   const refreshJobs = async () => {
     try {
-      const data = await api('/api/jobs');
+      const data = await api(`/api/jobs?strictness=${strictness}`);
       if (Array.isArray(data)) setJobs(data);
     } catch {
       /* Keep the current list if the refresh fails. */
@@ -241,6 +242,7 @@ export default function App({ bootstrap }) {
             batch_id: job.batch_id,
             scored_at: job.scored_at,
             fetched_under_profile: job.fetched_under_profile,
+            loss_reason: lossReason(job, activeFilters, strictness) || undefined,
           })),
         }),
       });

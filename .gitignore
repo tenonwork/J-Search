@@ -33,3 +33,7 @@ jsearch-tier-profiles*.json.bak-*
 *.keystore
 keystore.properties
 /android/app/build/
+
+# Local-only full fixture data (never commit)
+tests/fixtures/**/.local/
+tests/fixtures/**/*.local.json

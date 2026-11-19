@@ -1,0 +1,1695 @@
+{
+  "version": 2,
+  "notes": [
+    "V2 keeps the v1 group names and weights but gives each group a match scope and splits dealbreakers into named groups.",
+    "Positive groups mirror v1; Adjacent roles and Teaching & training are title-only.",
+    "Every -40 dealbreaker group keeps red-flag behaviour. Degree (soft) weighs -10 and never raises a red flag.",
+    "The Focused regression check is STALE: the file asks for 35 and the profile reaches 19."
+  ],
+  "regression_checks": [
+    {
+      "profile": "global-core",
+      "must_surface": "Focused | Software Engineer (f/m/d)",
+      "min_score": 35
+    },
+    {
+      "profile": "global-core",
+      "must_not_surface": [
+        "Defense Unicorns | Forward Deployed Engineer (FDE) C-UAS",
+        "Taktile | People Ops Intern",
+        "Circuithub | Software Engineer, Operations Research"
+      ]
+    }
+  ],
+  "profiles": [
+    {
+      "id": "global-core",
+      "name": "Global Core",
+      "scope": "global",
+      "tier": "core",
+      "groups": [
+        {
+          "name": "AI & infrastructure",
+          "weight": 10,
+          "scope": "both",
+          "keywords": [
+            "claude",
+            "claude code",
+            "mcp",
+            "model context protocol",
+            "ai agent",
+            "ai agents",
+            "agentic",
+            "tool use",
+            "function calling",
+            "ai-assisted development",
+            "supabase",
+            "react native",
+            "expo",
+            "electron",
+            "postgres",
+            "postgresql",
+            "sqlite",
+            "row level security",
+            "offline-first",
+            "forward deployed",
+            "founding engineer",
+            "internal tools",
+            "integration engineer",
+            "solutions engineer"
+          ]
+        },
+        {
+          "name": "Core skills",
+          "weight": 4,
+          "scope": "both",
+          "keywords": [
+            "react",
+            "typescript",
+            "javascript",
+            "sql",
+            "backend",
+            "full-stack",
+            "fullstack",
+            "node.js",
+            "mobile developer",
+            "integrations",
+            "llm",
+            "automation"
+          ]
+        },
+        {
+          "name": "Good matches",
+          "weight": 3,
+          "scope": "both",
+          "keywords": [
+            "remote",
+            "worldwide",
+            "anywhere",
+            "africa",
+            "emea",
+            "contractor",
+            "contract role",
+            "contract position",
+            "freelance",
+            "fixed-term contract",
+            "mid-level",
+            "mid level"
+          ],
+          "only_with_other_match": true
+        }
+      ],
+      "dealbreaker_groups": [
+        {
+          "name": "Seniority",
+          "weight": -40,
+          "scope": "title",
+          "keywords": [
+            "senior",
+            "staff",
+            "principal",
+            "director",
+            "head of",
+            "vp of",
+            "vice president",
+            "chief technology officer",
+            "chief executive"
+          ]
+        },
+        {
+          "name": "Experience threshold",
+          "weight": -40,
+          "scope": "both",
+          "keywords": [
+            "3-6 years",
+            "three to six years",
+            "5+ years",
+            "6+ years",
+            "7+ years",
+            "8+ years",
+            "10+ years",
+            "4+ years",
+            "at least 4 years",
+            "at least 5 years",
+            "five years of experience",
+            "5 years of experience",
+            "5-7 years",
+            "4-6 years"
+          ]
+        },
+        {
+          "name": "Clearance & work authorization",
+          "weight": -40,
+          "scope": "both",
+          "keywords": [
+            "clearance required",
+            "ts/sci",
+            "secret clearance",
+            "active clearance",
+            "dod",
+            "us citizen",
+            "u.s. citizen",
+            "u.s. citizenship",
+            "us citizenship",
+            "us only",
+            "u.s. only",
+            "united states only",
+            "north america only",
+            "americas only",
+            "latam only",
+            "uk only",
+            "eu only",
+            "europe only",
+            "must reside",
+            "must be based in",
+            "right to work",
+            "work authorization",
+            "relocation required",
+            "must relocate",
+            "relocation is required"
+          ]
+        },
+        {
+          "name": "Advanced degree",
+          "weight": -40,
+          "scope": "both",
+          "keywords": [
+            "phd"
+          ]
+        },
+        {
+          "name": "Degree required",
+          "weight": -40,
+          "scope": "both",
+          "keywords": [
+            "degree required",
+            "degree is required",
+            "must have a degree",
+            "must hold a degree"
+          ],
+          "red_flag": true
+        },
+        {
+          "name": "Off-target roles",
+          "weight": -40,
+          "scope": "title",
+          "keywords": [
+            "machine learning engineer",
+            "data scientist",
+            "computer vision",
+            "research scientist",
+            "operations research",
+            "smart contract",
+            "solidity",
+            "web3",
+            "annotation",
+            "data labeling",
+            "rater",
+            "prompt writer",
+            "ai trainer",
+            "language specialist",
+            "nurse",
+            "therapist",
+            "licensed practitioner",
+            "licensed therapist",
+            "account executive",
+            "sales representative",
+            "marketing manager",
+            "marketing specialist",
+            "recruiter",
+            "content reviewer",
+            "bilingual",
+            "native speaker",
+            "translator",
+            "instructor",
+            "customer support",
+            "inbound",
+            "people ops",
+            "how to break into",
+            "qa engineer",
+            "test engineer",
+            "security engineer",
+            "business development",
+            "bdr",
+            "sdr",
+            "sales development",
+            "demand generation",
+            "new business",
+            "general manager",
+            "engineering manager",
+            "tutor",
+            "tutors",
+            "docente",
+            "assistente",
+            "estágio",
+            "estagio"
+          ]
+        },
+        {
+          "name": "Internship & graduate",
+          "weight": -40,
+          "scope": "title",
+          "keywords": [
+            "intern",
+            "internship",
+            "interns",
+            "praktikum",
+            "werkstudent",
+            "new grad",
+            "graduate program"
+          ]
+        },
+        {
+          "name": "Language & admin",
+          "weight": -40,
+          "scope": "both",
+          "keywords": [
+            "m/w/d",
+            "h/f",
+            "vollzeit",
+            "hybrid",
+            "on-site",
+            "onsite",
+            "desenvolvedor",
+            "desenvolvedora",
+            "desarrollador",
+            "requisitos",
+            "responsabilidades",
+            "vaga"
+          ]
+        },
+        {
+          "name": "Degree (soft)",
+          "weight": -10,
+          "scope": "both",
+          "red_flag": false,
+          "keywords": [
+            "bachelor",
+            "bachelors",
+            "b.sc",
+            "bsc",
+            "bs degree"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "global-adjacent",
+      "name": "Global Adjacent",
+      "scope": "global",
+      "tier": "adjacent",
+      "groups": [
+        {
+          "name": "Adjacent roles",
+          "weight": 8,
+          "scope": "title",
+          "keywords": [
+            "it support",
+            "helpdesk",
+            "help desk",
+            "technical support",
+            "support engineer",
+            "sysadmin",
+            "systems administrator",
+            "it consultant",
+            "network",
+            "troubleshooting",
+            "pc repair",
+            "test automation",
+            "technical writer",
+            "documentation",
+            "implementation",
+            "onboarding",
+            "business systems",
+            "dashboard",
+            "inventory"
+          ]
+        },
+        {
+          "name": "AI & infrastructure",
+          "weight": 5,
+          "scope": "both",
+          "keywords": [
+            "claude",
+            "claude code",
+            "mcp",
+            "model context protocol",
+            "ai agent",
+            "ai agents",
+            "agentic",
+            "tool use",
+            "function calling",
+            "ai-assisted development",
+            "supabase",
+            "react native",
+            "expo",
+            "electron",
+            "postgres",
+            "postgresql",
+            "sqlite",
+            "row level security",
+            "offline-first",
+            "forward deployed",
+            "founding engineer",
+            "internal tools",
+            "integration engineer",
+            "solutions engineer"
+          ]
+        },
+        {
+          "name": "Core skills",
+          "weight": 3,
+          "scope": "both",
+          "keywords": [
+            "react",
+            "typescript",
+            "javascript",
+            "sql",
+            "backend",
+            "full-stack",
+            "fullstack",
+            "node.js",
+            "mobile developer",
+            "integrations",
+            "llm",
+            "automation"
+          ]
+        },
+        {
+          "name": "Good matches",
+          "weight": 3,
+          "scope": "both",
+          "keywords": [
+            "remote",
+            "worldwide",
+            "anywhere",
+            "africa",
+            "emea",
+            "contractor",
+            "contract role",
+            "contract position",
+            "freelance",
+            "fixed-term contract",
+            "mid-level",
+            "mid level"
+          ],
+          "only_with_other_match": true
+        }
+      ],
+      "dealbreaker_groups": [
+        {
+          "name": "Seniority",
+          "weight": -40,
+          "scope": "title",
+          "keywords": [
+            "senior",
+            "staff",
+            "principal",
+            "director",
+            "head of",
+            "vp of",
+            "vice president",
+            "chief technology officer",
+            "chief executive"
+          ]
+        },
+        {
+          "name": "Experience threshold",
+          "weight": -40,
+          "scope": "both",
+          "keywords": [
+            "3-6 years",
+            "three to six years",
+            "5+ years",
+            "6+ years",
+            "7+ years",
+            "8+ years",
+            "10+ years",
+            "4+ years",
+            "at least 4 years",
+            "at least 5 years",
+            "five years of experience",
+            "5 years of experience",
+            "5-7 years",
+            "4-6 years"
+          ]
+        },
+        {
+          "name": "Clearance & work authorization",
+          "weight": -40,
+          "scope": "both",
+          "keywords": [
+            "clearance required",
+            "ts/sci",
+            "secret clearance",
+            "active clearance",
+            "dod",
+            "us citizen",
+            "u.s. citizen",
+            "u.s. citizenship",
+            "us citizenship",
+            "us only",
+            "u.s. only",
+            "united states only",
+            "north america only",
+            "americas only",
+            "latam only",
+            "uk only",
+            "eu only",
+            "europe only",
+            "must reside",
+            "must be based in",
+            "right to work",
+            "work authorization",
+            "relocation required",
+            "must relocate",
+            "relocation is required"
+          ]
+        },
+        {
+          "name": "Advanced degree",
+          "weight": -40,
+          "scope": "both",
+          "keywords": [
+            "phd"
+          ]
+        },
+        {
+          "name": "Degree required",
+          "weight": -40,
+          "scope": "both",
+          "keywords": [
+            "degree required",
+            "degree is required",
+            "must have a degree",
+            "must hold a degree"
+          ],
+          "red_flag": true
+        },
+        {
+          "name": "Off-target roles",
+          "weight": -40,
+          "scope": "title",
+          "keywords": [
+            "machine learning engineer",
+            "data scientist",
+            "computer vision",
+            "research scientist",
+            "operations research",
+            "smart contract",
+            "solidity",
+            "web3",
+            "annotation",
+            "data labeling",
+            "rater",
+            "prompt writer",
+            "ai trainer",
+            "language specialist",
+            "nurse",
+            "therapist",
+            "licensed practitioner",
+            "licensed therapist",
+            "account executive",
+            "sales representative",
+            "marketing manager",
+            "marketing specialist",
+            "recruiter",
+            "content reviewer",
+            "bilingual",
+            "native speaker",
+            "translator",
+            "instructor",
+            "people ops",
+            "how to break into",
+            "business development",
+            "bdr",
+            "sdr",
+            "sales development",
+            "demand generation",
+            "new business",
+            "general manager",
+            "engineering manager",
+            "tutor",
+            "tutors",
+            "docente",
+            "assistente",
+            "estágio",
+            "estagio"
+          ]
+        },
+        {
+          "name": "Internship & graduate",
+          "weight": -40,
+          "scope": "title",
+          "keywords": [
+            "intern",
+            "internship",
+            "interns",
+            "praktikum",
+            "werkstudent",
+            "new grad",
+            "graduate program"
+          ]
+        },
+        {
+          "name": "Language & admin",
+          "weight": -40,
+          "scope": "both",
+          "keywords": [
+            "m/w/d",
+            "h/f",
+            "vollzeit",
+            "hybrid",
+            "on-site",
+            "onsite",
+            "desenvolvedor",
+            "desenvolvedora",
+            "desarrollador",
+            "requisitos",
+            "responsabilidades",
+            "vaga"
+          ]
+        },
+        {
+          "name": "Degree (soft)",
+          "weight": -10,
+          "scope": "both",
+          "red_flag": false,
+          "keywords": [
+            "bachelor",
+            "bachelors",
+            "b.sc",
+            "bsc",
+            "bs degree"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "global-wide",
+      "name": "Global Wide",
+      "scope": "global",
+      "tier": "wide",
+      "groups": [
+        {
+          "name": "Teaching & training",
+          "weight": 8,
+          "scope": "title",
+          "keywords": [
+            "instructor",
+            "trainer",
+            "tutor",
+            "lecturer",
+            "teaching",
+            "it fundamentals",
+            "digital skills",
+            "curriculum",
+            "bootcamp",
+            "coding instructor",
+            "python instructor",
+            "it trainer",
+            "facilitator",
+            "mentor",
+            "part-time",
+            "part time",
+            "adjunct"
+          ]
+        },
+        {
+          "name": "Core skills",
+          "weight": 2,
+          "scope": "both",
+          "keywords": [
+            "react",
+            "typescript",
+            "javascript",
+            "sql",
+            "backend",
+            "full-stack",
+            "fullstack",
+            "node.js",
+            "mobile developer",
+            "integrations",
+            "llm",
+            "automation"
+          ]
+        },
+        {
+          "name": "Good matches",
+          "weight": 3,
+          "scope": "both",
+          "keywords": [
+            "remote",
+            "worldwide",
+            "anywhere",
+            "africa",
+            "emea",
+            "contractor",
+            "contract role",
+            "contract position",
+            "freelance",
+            "fixed-term contract",
+            "mid-level",
+            "mid level",
+            "part-time",
+            "part time",
+            "kenya"
+          ],
+          "only_with_other_match": true
+        }
+      ],
+      "dealbreaker_groups": [
+        {
+          "name": "Seniority",
+          "weight": -40,
+          "scope": "title",
+          "keywords": [
+            "senior",
+            "staff",
+            "principal",
+            "director",
+            "head of",
+            "vp of",
+            "vice president",
+            "chief technology officer",
+            "chief executive"
+          ]
+        },
+        {
+          "name": "Experience threshold",
+          "weight": -40,
+          "scope": "both",
+          "keywords": [
+            "3-6 years",
+            "three to six years",
+            "5+ years",
+            "6+ years",
+            "7+ years",
+            "8+ years",
+            "10+ years",
+            "4+ years",
+            "at least 4 years",
+            "at least 5 years",
+            "five years of experience",
+            "5 years of experience",
+            "5-7 years",
+            "4-6 years"
+          ]
+        },
+        {
+          "name": "Clearance & work authorization",
+          "weight": -40,
+          "scope": "both",
+          "keywords": [
+            "clearance required",
+            "ts/sci",
+            "secret clearance",
+            "active clearance",
+            "dod",
+            "us citizen",
+            "u.s. citizen",
+            "u.s. citizenship",
+            "us citizenship",
+            "us only",
+            "u.s. only",
+            "united states only",
+            "north america only",
+            "americas only",
+            "latam only",
+            "uk only",
+            "eu only",
+            "europe only",
+            "must reside",
+            "must be based in",
+            "right to work",
+            "work authorization",
+            "relocation required",
+            "must relocate",
+            "relocation is required"
+          ]
+        },
+        {
+          "name": "Advanced degree",
+          "weight": -40,
+          "scope": "both",
+          "keywords": [
+            "phd"
+          ]
+        },
+        {
+          "name": "Degree required",
+          "weight": -40,
+          "scope": "both",
+          "keywords": [
+            "degree required",
+            "degree is required",
+            "must have a degree",
+            "must hold a degree"
+          ],
+          "red_flag": true
+        },
+        {
+          "name": "Off-target roles",
+          "weight": -40,
+          "scope": "title",
+          "keywords": [
+            "machine learning engineer",
+            "data scientist",
+            "computer vision",
+            "research scientist",
+            "operations research",
+            "smart contract",
+            "solidity",
+            "web3",
+            "annotation",
+            "data labeling",
+            "rater",
+            "prompt writer",
+            "ai trainer",
+            "language specialist",
+            "nurse",
+            "therapist",
+            "licensed practitioner",
+            "licensed therapist",
+            "account executive",
+            "sales representative",
+            "marketing manager",
+            "marketing specialist",
+            "recruiter",
+            "content reviewer",
+            "bilingual",
+            "translator",
+            "customer support",
+            "inbound",
+            "people ops",
+            "how to break into",
+            "business development",
+            "bdr",
+            "sdr",
+            "sales development",
+            "demand generation",
+            "new business",
+            "general manager",
+            "engineering manager",
+            "docente",
+            "assistente",
+            "estágio",
+            "estagio"
+          ]
+        },
+        {
+          "name": "Internship & graduate",
+          "weight": -40,
+          "scope": "title",
+          "keywords": [
+            "intern",
+            "internship",
+            "interns",
+            "praktikum",
+            "werkstudent",
+            "new grad",
+            "graduate program"
+          ]
+        },
+        {
+          "name": "Language & admin",
+          "weight": -40,
+          "scope": "both",
+          "keywords": [
+            "m/w/d",
+            "h/f",
+            "vollzeit",
+            "hybrid",
+            "on-site",
+            "onsite",
+            "desenvolvedor",
+            "desenvolvedora",
+            "desarrollador",
+            "requisitos",
+            "responsabilidades",
+            "vaga"
+          ]
+        },
+        {
+          "name": "Teaching credentials",
+          "weight": -40,
+          "scope": "both",
+          "keywords": [
+            "esl",
+            "english teacher",
+            "teaching credential",
+            "certified teacher",
+            "qts",
+            "teaching license"
+          ]
+        },
+        {
+          "name": "Degree (soft)",
+          "weight": -10,
+          "scope": "both",
+          "red_flag": false,
+          "keywords": [
+            "bachelor",
+            "bachelors",
+            "b.sc",
+            "bsc",
+            "bs degree"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "local-core",
+      "name": "Local Core",
+      "scope": "local",
+      "tier": "core",
+      "groups": [
+        {
+          "name": "AI & infrastructure",
+          "weight": 10,
+          "scope": "both",
+          "keywords": [
+            "claude",
+            "claude code",
+            "mcp",
+            "model context protocol",
+            "ai agent",
+            "ai agents",
+            "agentic",
+            "tool use",
+            "function calling",
+            "ai-assisted development",
+            "supabase",
+            "react native",
+            "expo",
+            "electron",
+            "postgres",
+            "postgresql",
+            "sqlite",
+            "row level security",
+            "offline-first",
+            "forward deployed",
+            "founding engineer",
+            "internal tools",
+            "integration engineer",
+            "solutions engineer"
+          ]
+        },
+        {
+          "name": "Core skills",
+          "weight": 4,
+          "scope": "both",
+          "keywords": [
+            "react",
+            "typescript",
+            "javascript",
+            "sql",
+            "backend",
+            "full-stack",
+            "fullstack",
+            "node.js",
+            "mobile developer",
+            "integrations",
+            "llm",
+            "automation"
+          ]
+        },
+        {
+          "name": "Good matches",
+          "weight": 5,
+          "scope": "both",
+          "keywords": [
+            "nairobi",
+            "kenya",
+            "hybrid",
+            "on-site",
+            "remote",
+            "contractor",
+            "contract role",
+            "freelance",
+            "mid-level",
+            "mid level"
+          ],
+          "only_with_other_match": true
+        },
+        {
+          "name": "POS systems",
+          "weight": 5,
+          "scope": "both",
+          "keywords": [
+            "point of sale",
+            "pos"
+          ]
+        }
+      ],
+      "dealbreaker_groups": [
+        {
+          "name": "Seniority",
+          "weight": -40,
+          "scope": "title",
+          "keywords": [
+            "senior",
+            "staff",
+            "principal",
+            "director",
+            "head of",
+            "vp of",
+            "vice president",
+            "chief technology officer",
+            "chief executive"
+          ]
+        },
+        {
+          "name": "Experience threshold",
+          "weight": -40,
+          "scope": "both",
+          "keywords": [
+            "3-6 years",
+            "three to six years",
+            "5+ years",
+            "6+ years",
+            "7+ years",
+            "8+ years",
+            "10+ years",
+            "4+ years",
+            "at least 4 years",
+            "at least 5 years",
+            "five years of experience",
+            "5 years of experience",
+            "5-7 years",
+            "4-6 years"
+          ]
+        },
+        {
+          "name": "Clearance & work authorization",
+          "weight": -40,
+          "scope": "both",
+          "keywords": [
+            "clearance required",
+            "ts/sci",
+            "secret clearance",
+            "active clearance",
+            "dod",
+            "us citizen",
+            "u.s. citizen",
+            "u.s. citizenship",
+            "us citizenship",
+            "us only",
+            "u.s. only",
+            "united states only",
+            "north america only",
+            "americas only",
+            "latam only",
+            "uk only",
+            "eu only",
+            "europe only",
+            "must reside",
+            "must be based in",
+            "right to work",
+            "work authorization"
+          ]
+        },
+        {
+          "name": "Advanced degree",
+          "weight": -40,
+          "scope": "both",
+          "keywords": [
+            "phd"
+          ]
+        },
+        {
+          "name": "Degree required",
+          "weight": -40,
+          "scope": "both",
+          "keywords": [
+            "degree required",
+            "degree is required",
+            "must have a degree",
+            "must hold a degree"
+          ],
+          "red_flag": true
+        },
+        {
+          "name": "Off-target roles",
+          "weight": -40,
+          "scope": "title",
+          "keywords": [
+            "machine learning engineer",
+            "data scientist",
+            "computer vision",
+            "research scientist",
+            "operations research",
+            "smart contract",
+            "solidity",
+            "web3",
+            "annotation",
+            "data labeling",
+            "rater",
+            "prompt writer",
+            "ai trainer",
+            "language specialist",
+            "nurse",
+            "therapist",
+            "licensed practitioner",
+            "licensed therapist",
+            "account executive",
+            "sales representative",
+            "marketing manager",
+            "marketing specialist",
+            "recruiter",
+            "content reviewer",
+            "bilingual",
+            "native speaker",
+            "translator",
+            "instructor",
+            "customer support",
+            "inbound",
+            "people ops",
+            "how to break into",
+            "qa engineer",
+            "test engineer",
+            "security engineer",
+            "business development",
+            "bdr",
+            "sdr",
+            "sales development",
+            "demand generation",
+            "new business",
+            "general manager",
+            "engineering manager",
+            "tutor",
+            "tutors",
+            "docente",
+            "assistente",
+            "estágio",
+            "estagio"
+          ]
+        },
+        {
+          "name": "Internship & graduate",
+          "weight": -40,
+          "scope": "title",
+          "keywords": [
+            "intern",
+            "internship",
+            "interns",
+            "praktikum",
+            "werkstudent",
+            "new grad",
+            "graduate program"
+          ]
+        },
+        {
+          "name": "Language & admin",
+          "weight": -40,
+          "scope": "both",
+          "keywords": [
+            "m/w/d",
+            "h/f",
+            "vollzeit",
+            "desenvolvedor",
+            "desenvolvedora",
+            "desarrollador",
+            "requisitos",
+            "responsabilidades",
+            "vaga"
+          ]
+        },
+        {
+          "name": "Degree (soft)",
+          "weight": -10,
+          "scope": "both",
+          "red_flag": false,
+          "keywords": [
+            "bachelor",
+            "bachelors",
+            "b.sc",
+            "bsc",
+            "bs degree"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "local-adjacent",
+      "name": "Local Adjacent",
+      "scope": "local",
+      "tier": "adjacent",
+      "groups": [
+        {
+          "name": "Adjacent roles",
+          "weight": 8,
+          "scope": "title",
+          "keywords": [
+            "it support",
+            "helpdesk",
+            "help desk",
+            "technical support",
+            "support engineer",
+            "sysadmin",
+            "systems administrator",
+            "it consultant",
+            "network",
+            "troubleshooting",
+            "pc repair",
+            "test automation",
+            "technical writer",
+            "documentation",
+            "implementation",
+            "onboarding",
+            "business systems",
+            "dashboard",
+            "inventory"
+          ]
+        },
+        {
+          "name": "AI & infrastructure",
+          "weight": 5,
+          "scope": "both",
+          "keywords": [
+            "claude",
+            "claude code",
+            "mcp",
+            "model context protocol",
+            "ai agent",
+            "ai agents",
+            "agentic",
+            "tool use",
+            "function calling",
+            "ai-assisted development",
+            "supabase",
+            "react native",
+            "expo",
+            "electron",
+            "postgres",
+            "postgresql",
+            "sqlite",
+            "row level security",
+            "offline-first",
+            "forward deployed",
+            "founding engineer",
+            "internal tools",
+            "integration engineer",
+            "solutions engineer"
+          ]
+        },
+        {
+          "name": "Core skills",
+          "weight": 3,
+          "scope": "both",
+          "keywords": [
+            "react",
+            "typescript",
+            "javascript",
+            "sql",
+            "backend",
+            "full-stack",
+            "fullstack",
+            "node.js",
+            "mobile developer",
+            "integrations",
+            "llm",
+            "automation"
+          ]
+        },
+        {
+          "name": "Good matches",
+          "weight": 5,
+          "scope": "both",
+          "keywords": [
+            "nairobi",
+            "kenya",
+            "hybrid",
+            "on-site",
+            "remote",
+            "contractor",
+            "contract role",
+            "freelance",
+            "mid-level",
+            "mid level"
+          ],
+          "only_with_other_match": true
+        },
+        {
+          "name": "POS systems",
+          "weight": 5,
+          "scope": "both",
+          "keywords": [
+            "point of sale",
+            "pos"
+          ]
+        }
+      ],
+      "dealbreaker_groups": [
+        {
+          "name": "Seniority",
+          "weight": -40,
+          "scope": "title",
+          "keywords": [
+            "senior",
+            "principal",
+            "director",
+            "head of",
+            "vp of",
+            "vice president",
+            "chief technology officer",
+            "chief executive"
+          ]
+        },
+        {
+          "name": "Experience threshold",
+          "weight": -40,
+          "scope": "both",
+          "keywords": [
+            "3-6 years",
+            "three to six years",
+            "5+ years",
+            "6+ years",
+            "7+ years",
+            "8+ years",
+            "10+ years",
+            "4+ years",
+            "at least 4 years",
+            "at least 5 years",
+            "five years of experience",
+            "5 years of experience",
+            "5-7 years",
+            "4-6 years"
+          ]
+        },
+        {
+          "name": "Clearance & work authorization",
+          "weight": -40,
+          "scope": "both",
+          "keywords": [
+            "clearance required",
+            "ts/sci",
+            "secret clearance",
+            "active clearance",
+            "dod",
+            "us citizen",
+            "u.s. citizen",
+            "u.s. citizenship",
+            "us citizenship",
+            "us only",
+            "u.s. only",
+            "united states only",
+            "north america only",
+            "americas only",
+            "latam only",
+            "uk only",
+            "eu only",
+            "europe only",
+            "must reside",
+            "must be based in",
+            "right to work",
+            "work authorization"
+          ]
+        },
+        {
+          "name": "Advanced degree",
+          "weight": -40,
+          "scope": "both",
+          "keywords": [
+            "phd"
+          ]
+        },
+        {
+          "name": "Degree required",
+          "weight": -40,
+          "scope": "both",
+          "keywords": [
+            "degree required",
+            "degree is required",
+            "must have a degree",
+            "must hold a degree"
+          ],
+          "red_flag": true
+        },
+        {
+          "name": "Off-target roles",
+          "weight": -40,
+          "scope": "title",
+          "keywords": [
+            "machine learning engineer",
+            "data scientist",
+            "computer vision",
+            "research scientist",
+            "operations research",
+            "smart contract",
+            "solidity",
+            "web3",
+            "annotation",
+            "data labeling",
+            "rater",
+            "prompt writer",
+            "ai trainer",
+            "language specialist",
+            "nurse",
+            "therapist",
+            "licensed practitioner",
+            "licensed therapist",
+            "account executive",
+            "sales representative",
+            "marketing manager",
+            "marketing specialist",
+            "recruiter",
+            "content reviewer",
+            "bilingual",
+            "native speaker",
+            "translator",
+            "instructor",
+            "people ops",
+            "how to break into",
+            "business development",
+            "bdr",
+            "sdr",
+            "sales development",
+            "demand generation",
+            "new business",
+            "general manager",
+            "engineering manager",
+            "tutor",
+            "tutors",
+            "docente",
+            "assistente",
+            "estágio",
+            "estagio"
+          ]
+        },
+        {
+          "name": "Internship & graduate",
+          "weight": -40,
+          "scope": "title",
+          "keywords": [
+            "intern",
+            "internship",
+            "interns",
+            "praktikum",
+            "werkstudent",
+            "new grad",
+            "graduate program"
+          ]
+        },
+        {
+          "name": "Language & admin",
+          "weight": -40,
+          "scope": "both",
+          "keywords": [
+            "m/w/d",
+            "h/f",
+            "vollzeit",
+            "desenvolvedor",
+            "desenvolvedora",
+            "desarrollador",
+            "requisitos",
+            "responsabilidades",
+            "vaga"
+          ]
+        },
+        {
+          "name": "Degree (soft)",
+          "weight": -10,
+          "scope": "both",
+          "red_flag": false,
+          "keywords": [
+            "bachelor",
+            "bachelors",
+            "b.sc",
+            "bsc",
+            "bs degree"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "local-wide",
+      "name": "Local Wide",
+      "scope": "local",
+      "tier": "wide",
+      "groups": [
+        {
+          "name": "Teaching & training",
+          "weight": 8,
+          "scope": "title",
+          "keywords": [
+            "instructor",
+            "trainer",
+            "tutor",
+            "lecturer",
+            "teaching",
+            "it fundamentals",
+            "digital skills",
+            "curriculum",
+            "bootcamp",
+            "coding instructor",
+            "python instructor",
+            "it trainer",
+            "facilitator",
+            "mentor",
+            "part-time",
+            "part time",
+            "adjunct",
+            "tvet",
+            "training centre",
+            "training center",
+            "college",
+            "polytechnic",
+            "school"
+          ]
+        },
+        {
+          "name": "Core skills",
+          "weight": 2,
+          "scope": "both",
+          "keywords": [
+            "react",
+            "typescript",
+            "javascript",
+            "sql",
+            "backend",
+            "full-stack",
+            "fullstack",
+            "node.js",
+            "mobile developer",
+            "integrations",
+            "llm",
+            "automation"
+          ]
+        },
+        {
+          "name": "Good matches",
+          "weight": 5,
+          "scope": "both",
+          "keywords": [
+            "nairobi",
+            "kenya",
+            "hybrid",
+            "on-site",
+            "remote",
+            "contractor",
+            "contract role",
+            "freelance",
+            "mid-level",
+            "mid level",
+            "part-time",
+            "part time"
+          ],
+          "only_with_other_match": true
+        }
+      ],
+      "dealbreaker_groups": [
+        {
+          "name": "Seniority",
+          "weight": -40,
+          "scope": "title",
+          "keywords": [
+            "senior",
+            "principal",
+            "director",
+            "head of",
+            "vp of",
+            "vice president",
+            "chief technology officer",
+            "chief executive"
+          ]
+        },
+        {
+          "name": "Experience threshold",
+          "weight": -40,
+          "scope": "both",
+          "keywords": [
+            "3-6 years",
+            "three to six years",
+            "5+ years",
+            "6+ years",
+            "7+ years",
+            "8+ years",
+            "10+ years",
+            "4+ years",
+            "at least 4 years",
+            "at least 5 years",
+            "five years of experience",
+            "5 years of experience",
+            "5-7 years",
+            "4-6 years"
+          ]
+        },
+        {
+          "name": "Clearance & work authorization",
+          "weight": -40,
+          "scope": "both",
+          "keywords": [
+            "clearance required",
+            "ts/sci",
+            "secret clearance",
+            "active clearance",
+            "dod",
+            "us citizen",
+            "u.s. citizen",
+            "u.s. citizenship",
+            "us citizenship",
+            "us only",
+            "u.s. only",
+            "united states only",
+            "north america only",
+            "americas only",
+            "latam only",
+            "uk only",
+            "eu only",
+            "europe only",
+            "must reside",
+            "must be based in",
+            "right to work",
+            "work authorization"
+          ]
+        },
+        {
+          "name": "Advanced degree",
+          "weight": -40,
+          "scope": "both",
+          "keywords": [
+            "phd"
+          ]
+        },
+        {
+          "name": "Degree required",
+          "weight": -40,
+          "scope": "both",
+          "keywords": [
+            "degree required",
+            "degree is required",
+            "must have a degree",
+            "must hold a degree"
+          ],
+          "red_flag": true
+        },
+        {
+          "name": "Off-target roles",
+          "weight": -40,
+          "scope": "title",
+          "keywords": [
+            "machine learning engineer",
+            "data scientist",
+            "computer vision",
+            "research scientist",
+            "operations research",
+            "smart contract",
+            "solidity",
+            "web3",
+            "annotation",
+            "data labeling",
+            "rater",
+            "prompt writer",
+            "ai trainer",
+            "language specialist",
+            "nurse",
+            "therapist",
+            "licensed practitioner",
+            "licensed therapist",
+            "account executive",
+            "sales representative",
+            "marketing manager",
+            "marketing specialist",
+            "recruiter",
+            "content reviewer",
+            "bilingual",
+            "translator",
+            "customer support",
+            "inbound",
+            "people ops",
+            "how to break into",
+            "business development",
+            "bdr",
+            "sdr",
+            "sales development",
+            "demand generation",
+            "new business",
+            "general manager",
+            "engineering manager",
+            "docente",
+            "assistente",
+            "estágio",
+            "estagio"
+          ]
+        },
+        {
+          "name": "Internship & graduate",
+          "weight": -40,
+          "scope": "title",
+          "keywords": [
+            "intern",
+            "internship",
+            "interns",
+            "praktikum",
+            "werkstudent",
+            "new grad",
+            "graduate program"
+          ]
+        },
+        {
+          "name": "Language & admin",
+          "weight": -40,
+          "scope": "both",
+          "keywords": [
+            "m/w/d",
+            "h/f",
+            "vollzeit",
+            "desenvolvedor",
+            "desenvolvedora",
+            "desarrollador",
+            "requisitos",
+            "responsabilidades",
+            "vaga"
+          ]
+        },
+        {
+          "name": "Teaching credentials",
+          "weight": -40,
+          "scope": "both",
+          "keywords": [
+            "esl",
+            "english teacher",
+            "teaching credential",
+            "certified teacher",
+            "qts",
+            "teaching license"
+          ]
+        },
+        {
+          "name": "Degree (soft)",
+          "weight": -10,
+          "scope": "both",
+          "red_flag": false,
+          "keywords": [
+            "bachelor",
+            "bachelors",
+            "b.sc",
+            "bsc",
+            "bs degree"
+          ]
+        }
+      ]
+    }
+  ]
+}

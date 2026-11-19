@@ -111,3 +111,21 @@ but they are not refreshed or fetched again.
   the README.
 - Removing a source does not remove its historical rows from an existing local
   database. Delete `data/jsearch.db` if you want a clean rebuild.
+
+## Test fixtures
+
+Committed fixtures are synthetic or minimal. They keep the parser keys and
+selectors needed by the tests, plus factual attribution fields such as the
+company, title and original URL, but they do not contain full posting text or
+contact details. The visibility fixture descriptions are deliberately synthetic
+and each is capped at 500 characters.
+
+`tests/test_fixture_policy.py` enforces the cap and rejects email addresses and
+phone numbers. `tests/fixtures/visibility/build_from_db.py` writes the same
+synthetic output by default; `--full-local` writes the stored descriptions only
+under the gitignored `tests/fixtures/visibility/.local/` directory.
+
+Some earlier public commits still contain older fixture copies with longer job
+text. This policy applies to the current tree and future fixtures. Removing the
+older copies from already-published history would require a history rewrite and
+force-push; that is outside this project's normal update flow.

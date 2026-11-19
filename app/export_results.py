@@ -78,6 +78,13 @@ def _job(item):
         'highlights': _keyword_list(item.get('highlights')),
         'teaser': bool(item.get('teaser')),
     }
+    # Visible roles carry no reason. The field is accepted for diagnostics and
+    # future hidden-role exports, but never invented here.
+    loss_reason = _text(item.get('loss_reason'), 120)
+    if loss_reason and re.fullmatch(
+        r'(?:exclude|redflag):.+|age:[a-z_]+|score:below-\d+', loss_reason
+    ):
+        result['loss_reason'] = loss_reason
     # Re-score metadata is per result and optional. Pre-existing rows have no
     # batch/profile metadata, so null fields are omitted rather than exported
     # as empty strings.

@@ -601,42 +601,96 @@ def score_job(job, config=None):
     return score, matches_found, red_flags_found
 
 
+def keyword_match_text(job, match_scope="text"):
+    """Text a hide keyword runs against: title only, or title plus body."""
+    return title_text(job) if str(match_scope or "").lower() == "title" \
+        else job_text(job)
+
+
+def _exclude_loss_reason(job, exclude_keywords):
+    """First enabled hide keyword that matches, in dashboard order."""
+    for item in exclude_keywords or ():
+        if isinstance(item, str):
+            value = item
+            match_scope = "text"
+        elif isinstance(item, dict):
+            if not item.get("enabled", True):
+                continue
+            value = item.get("value") or item.get("keyword") or ""
+            match_scope = item.get("match_scope") or "text"
+        else:
+            continue
+        value = str(value).strip()
+        if not value:
+            continue
+        if _matches_skill(keyword_match_text(job, match_scope), value):
+            return "exclude:" + value.lower()
+    return ""
+
+
+def _redflag_loss_reason(strictness, source, red_flags):
+    """The policy flag that blocks this view, when one does."""
+    if not red_flags:
+        return ""
+    if strictness == "strict" or (strictness == "balanced" and source == "global"):
+        return "redflag:" + red_flags[0]
+    return ""
+
+
+def _score_loss_reason(config, strictness, source, score):
+    """The score threshold that blocks this view, when one does."""
+    if strictness == "strict":
+        if source == "global" and score < config.get("min_score_remote", 10):
+            return "score:below-" + str(config.get("min_score_remote", 10))
+        if source == "local" and score < config.get("min_score_local", 3):
+            return "score:below-" + str(config.get("min_score_local", 3))
+    elif strictness == "balanced":
+        if source == "global" and score < config.get("min_score_remote", 5):
+            return "score:below-" + str(config.get("min_score_remote", 5))
+        if source == "local" and score < config.get("min_score_local", 0):
+            return "score:below-" + str(config.get("min_score_local", 0))
+    return ""
+
+
+def loss_reason_for_score(job, config, strictness, exclude_keywords,
+                          score, red_flags):
+    """Loss reason using a score that the caller already computed.
+
+    A red flag is the policy reason even when a hide keyword also matches, so
+    the retained strict rule stays legible for roles like job 7581.
+    """
+    reason = _redflag_loss_reason(strictness, job.get("source"), red_flags)
+    if reason:
+        return reason
+    reason = _exclude_loss_reason(job, exclude_keywords)
+    if reason:
+        return reason
+    return _score_loss_reason(
+        config, strictness, job.get("source"), score,
+    )
+
+
+def loss_reason(job, config=None, strictness="balanced", exclude_keywords=()):
+    """Why this job is hidden, or an empty string when it is visible.
+
+    Mirrors the dashboard's client-side order: a red flag first, then hide
+    keywords, then the score threshold. Visible jobs carry no reason.
+    """
+    if config is None:
+        config = DEFAULT_SCORING_CONFIG
+    score, _, red_flags = score_job(job, config)
+    return loss_reason_for_score(
+        job, config, strictness, exclude_keywords, score, red_flags,
+    )
+
+
 def passes_filters(job, config=None, strictness="balanced", exclude_keywords=()):
     """Python mirror of the dashboard's client-side visibility rules.
 
     Used for the profile impact preview so the numbers shown in the modal
     match what the dashboard will actually display.
     """
-    if config is None:
-        config = DEFAULT_SCORING_CONFIG
-
-    # Use the same title-only text for teasers that the scorer uses. Including
-    # a teaser's short body here made the filter disagree with the score.
-    text = job_text(job)
-
-    for keyword in exclude_keywords:
-        if _matches_skill(text, keyword):
-            return False
-
-    source = job.get("source")
-    score, _, red_flags = score_job(job, config)
-
-    if strictness == "strict":
-        if red_flags:
-            return False
-        if source == "global" and score < config.get("min_score_remote", 10):
-            return False
-        if source == "local" and score < config.get("min_score_local", 3):
-            return False
-    elif strictness == "balanced":
-        if source == "global" and red_flags:
-            return False
-        if source == "global" and score < config.get("min_score_remote", 5):
-            return False
-        if source == "local" and score < config.get("min_score_local", 0):
-            return False
-
-    return True
+    return not loss_reason(job, config, strictness, exclude_keywords)
 
 
 def _origin_label(origin):
@@ -646,13 +700,24 @@ def _origin_label(origin):
 def build_dashboard(remote_jobs=None, local_leads=None, config=None, configs=None,
                     exclude_keys=None, applied_count=0, dismissed_count=0,
                     profile_catalog=None, active_profiles=None,
-                    latest_batches=None):
+                    latest_batches=None, exclude_keywords=None,
+                    strictness="balanced"):
     remote_jobs = freshness.filter_fresh_jobs(remote_jobs or [])
     local_leads = freshness.filter_fresh_jobs(local_leads or [])
     if config is None:
         config = DEFAULT_SCORING_CONFIG
     configs = configs if isinstance(configs, dict) else {}
     exclude_keys = set(exclude_keys or ())
+    if isinstance(exclude_keywords, dict):
+        exclude_keywords = {
+            source: list(values or ())
+            for source, values in exclude_keywords.items()
+        }
+    else:
+        exclude_keywords = {
+            "global": list(exclude_keywords or ()),
+            "local": list(exclude_keywords or ()),
+        }
     scored_at = datetime.now(timezone.utc).replace(microsecond=0).isoformat()
 
     all_jobs_data = []
@@ -668,6 +733,10 @@ def build_dashboard(remote_jobs=None, local_leads=None, config=None, configs=Non
         score, goods, bads = score_job(job, job_config)
         rank, region_restricted = location_rank.rank_score(
             score, job.get('location'),
+        )
+        loss = loss_reason_for_score(
+            job, job_config, strictness,
+            exclude_keywords.get(source) or (), score, bads,
         )
         all_jobs_data.append({
             "id": len(all_jobs_data),
@@ -691,6 +760,7 @@ def build_dashboard(remote_jobs=None, local_leads=None, config=None, configs=Non
             "batch_id": job.get("batch_id"),
             "fetched_under_profile": job.get("fetched_under_profile"),
             "scored_at": scored_at,
+            "lossReason": loss or None,
         })
 
     for job in remote_jobs:
