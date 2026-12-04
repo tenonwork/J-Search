@@ -72,8 +72,7 @@
           "keywords": [
             "senior",
             "principal",
-            "sr",
-            "sr."
+            "sr"
           ]
         },
         {
@@ -81,11 +80,20 @@
           "weight": -40,
           "scope": "both",
           "keywords": [
-            "5+ years",
+            "5+ years"
+          ]
+        },
+        {
+          "name": "Experience (soft)",
+          "weight": -15,
+          "scope": "both",
+          "keywords": [
             "3+ years",
             "3-5 years",
-            "3–5 years"
-          ]
+            "3–5 years",
+            "3 to 5 years"
+          ],
+          "red_flag": false
         },
         {
           "name": "Clearance & work authorization",
@@ -119,7 +127,17 @@
           "scope": "title",
           "keywords": [
             "people ops",
-            "operations research"
+            "operations research",
+            "hris",
+            "gtm",
+            "account manager",
+            "customer success",
+            "webinar",
+            "audio",
+            "arabic speaking",
+            "french speaking",
+            "german speaking",
+            "spanish speaking"
           ]
         },
         {
@@ -218,8 +236,7 @@
           "keywords": [
             "senior",
             "principal",
-            "sr",
-            "sr."
+            "sr"
           ]
         },
         {
@@ -227,11 +244,20 @@
           "weight": -40,
           "scope": "both",
           "keywords": [
-            "5+ years",
+            "5+ years"
+          ]
+        },
+        {
+          "name": "Experience (soft)",
+          "weight": -15,
+          "scope": "both",
+          "keywords": [
             "3+ years",
             "3-5 years",
-            "3–5 years"
-          ]
+            "3–5 years",
+            "3 to 5 years"
+          ],
+          "red_flag": false
         },
         {
           "name": "Clearance & work authorization",
@@ -265,7 +291,17 @@
           "scope": "title",
           "keywords": [
             "people ops",
-            "operations research"
+            "operations research",
+            "hris",
+            "gtm",
+            "account manager",
+            "customer success",
+            "webinar",
+            "audio",
+            "arabic speaking",
+            "french speaking",
+            "german speaking",
+            "spanish speaking"
           ]
         },
         {
@@ -355,8 +391,7 @@
           "keywords": [
             "senior",
             "principal",
-            "sr",
-            "sr."
+            "sr"
           ]
         },
         {
@@ -364,11 +399,20 @@
           "weight": -40,
           "scope": "both",
           "keywords": [
-            "5+ years",
+            "5+ years"
+          ]
+        },
+        {
+          "name": "Experience (soft)",
+          "weight": -15,
+          "scope": "both",
+          "keywords": [
             "3+ years",
             "3-5 years",
-            "3–5 years"
-          ]
+            "3–5 years",
+            "3 to 5 years"
+          ],
+          "red_flag": false
         },
         {
           "name": "Clearance & work authorization",
@@ -402,7 +446,17 @@
           "scope": "title",
           "keywords": [
             "people ops",
-            "operations research"
+            "operations research",
+            "hris",
+            "gtm",
+            "account manager",
+            "customer success",
+            "webinar",
+            "audio",
+            "arabic speaking",
+            "french speaking",
+            "german speaking",
+            "spanish speaking"
           ]
         },
         {
@@ -489,7 +543,8 @@
           "weight": 5,
           "scope": "both",
           "keywords": [
-            "point of sale"
+            "point of sale",
+            "pos"
           ]
         },
         {
@@ -509,8 +564,7 @@
           "keywords": [
             "senior",
             "principal",
-            "sr",
-            "sr."
+            "sr"
           ]
         },
         {
@@ -518,11 +572,20 @@
           "weight": -40,
           "scope": "both",
           "keywords": [
-            "5+ years",
+            "5+ years"
+          ]
+        },
+        {
+          "name": "Experience (soft)",
+          "weight": -15,
+          "scope": "both",
+          "keywords": [
             "3+ years",
             "3-5 years",
-            "3–5 years"
-          ]
+            "3–5 years",
+            "3 to 5 years"
+          ],
+          "red_flag": false
         },
         {
           "name": "Clearance & work authorization",
@@ -556,7 +619,17 @@
           "scope": "title",
           "keywords": [
             "people ops",
-            "operations research"
+            "operations research",
+            "hris",
+            "gtm",
+            "account manager",
+            "customer success",
+            "webinar",
+            "audio",
+            "arabic speaking",
+            "french speaking",
+            "german speaking",
+            "spanish speaking"
           ]
         },
         {
@@ -589,6 +662,26 @@
           "scope": "both",
           "keywords": [
             "bachelor"
+          ],
+          "red_flag": false
+        },
+        {
+          "name": "Listing & vendor pages",
+          "weight": -40,
+          "scope": "title",
+          "keywords": [
+            "jobs",
+            "vacancies",
+            "careerjet",
+            "gokazini",
+            "latest jobs",
+            "open roles",
+            "pos system",
+            "pos systems",
+            "pos software",
+            "point of sale software",
+            "pos development",
+            "software development company"
           ],
           "red_flag": false
         }
@@ -643,7 +736,8 @@
           "weight": 5,
           "scope": "both",
           "keywords": [
-            "point of sale"
+            "point of sale",
+            "pos"
           ]
         },
         {
@@ -663,8 +757,7 @@
           "keywords": [
             "senior",
             "principal",
-            "sr",
-            "sr."
+            "sr"
           ]
         },
         {
@@ -672,11 +765,20 @@
           "weight": -40,
           "scope": "both",
           "keywords": [
-            "5+ years",
+            "5+ years"
+          ]
+        },
+        {
+          "name": "Experience (soft)",
+          "weight": -15,
+          "scope": "both",
+          "keywords": [
             "3+ years",
             "3-5 years",
-            "3–5 years"
-          ]
+            "3–5 years",
+            "3 to 5 years"
+          ],
+          "red_flag": false
         },
         {
           "name": "Clearance & work authorization",
@@ -710,7 +812,17 @@
           "scope": "title",
           "keywords": [
             "people ops",
-            "operations research"
+            "operations research",
+            "hris",
+            "gtm",
+            "account manager",
+            "customer success",
+            "webinar",
+            "audio",
+            "arabic speaking",
+            "french speaking",
+            "german speaking",
+            "spanish speaking"
           ]
         },
         {
@@ -743,6 +855,26 @@
           "scope": "both",
           "keywords": [
             "bachelor"
+          ],
+          "red_flag": false
+        },
+        {
+          "name": "Listing & vendor pages",
+          "weight": -40,
+          "scope": "title",
+          "keywords": [
+            "jobs",
+            "vacancies",
+            "careerjet",
+            "gokazini",
+            "latest jobs",
+            "open roles",
+            "pos system",
+            "pos systems",
+            "pos software",
+            "point of sale software",
+            "pos development",
+            "software development company"
           ],
           "red_flag": false
         }
@@ -800,8 +932,7 @@
           "keywords": [
             "senior",
             "principal",
-            "sr",
-            "sr."
+            "sr"
           ]
         },
         {
@@ -809,11 +940,20 @@
           "weight": -40,
           "scope": "both",
           "keywords": [
-            "5+ years",
+            "5+ years"
+          ]
+        },
+        {
+          "name": "Experience (soft)",
+          "weight": -15,
+          "scope": "both",
+          "keywords": [
             "3+ years",
             "3-5 years",
-            "3–5 years"
-          ]
+            "3–5 years",
+            "3 to 5 years"
+          ],
+          "red_flag": false
         },
         {
           "name": "Clearance & work authorization",
@@ -847,7 +987,17 @@
           "scope": "title",
           "keywords": [
             "people ops",
-            "operations research"
+            "operations research",
+            "hris",
+            "gtm",
+            "account manager",
+            "customer success",
+            "webinar",
+            "audio",
+            "arabic speaking",
+            "french speaking",
+            "german speaking",
+            "spanish speaking"
           ]
         },
         {
@@ -888,6 +1038,26 @@
           "scope": "both",
           "keywords": [
             "bachelor"
+          ],
+          "red_flag": false
+        },
+        {
+          "name": "Listing & vendor pages",
+          "weight": -40,
+          "scope": "title",
+          "keywords": [
+            "jobs",
+            "vacancies",
+            "careerjet",
+            "gokazini",
+            "latest jobs",
+            "open roles",
+            "pos system",
+            "pos systems",
+            "pos software",
+            "point of sale software",
+            "pos development",
+            "software development company"
           ],
           "red_flag": false
         }
@@ -946,8 +1116,7 @@
           "keywords": [
             "senior",
             "principal",
-            "sr",
-            "sr."
+            "sr"
           ]
         },
         {
@@ -955,11 +1124,20 @@
           "weight": -40,
           "scope": "both",
           "keywords": [
-            "5+ years",
+            "5+ years"
+          ]
+        },
+        {
+          "name": "Experience (soft)",
+          "weight": -15,
+          "scope": "both",
+          "keywords": [
             "3+ years",
             "3-5 years",
-            "3–5 years"
-          ]
+            "3–5 years",
+            "3 to 5 years"
+          ],
+          "red_flag": false
         },
         {
           "name": "Clearance & work authorization",
@@ -993,7 +1171,17 @@
           "scope": "title",
           "keywords": [
             "people ops",
-            "operations research"
+            "operations research",
+            "hris",
+            "gtm",
+            "account manager",
+            "customer success",
+            "webinar",
+            "audio",
+            "arabic speaking",
+            "french speaking",
+            "german speaking",
+            "spanish speaking"
           ]
         },
         {
@@ -1089,7 +1277,8 @@
           "weight": 5,
           "scope": "both",
           "keywords": [
-            "point of sale"
+            "point of sale",
+            "pos"
           ]
         },
         {
@@ -1110,8 +1299,7 @@
           "keywords": [
             "senior",
             "principal",
-            "sr",
-            "sr."
+            "sr"
           ]
         },
         {
@@ -1119,11 +1307,20 @@
           "weight": -40,
           "scope": "both",
           "keywords": [
-            "5+ years",
+            "5+ years"
+          ]
+        },
+        {
+          "name": "Experience (soft)",
+          "weight": -15,
+          "scope": "both",
+          "keywords": [
             "3+ years",
             "3-5 years",
-            "3–5 years"
-          ]
+            "3–5 years",
+            "3 to 5 years"
+          ],
+          "red_flag": false
         },
         {
           "name": "Clearance & work authorization",
@@ -1157,7 +1354,17 @@
           "scope": "title",
           "keywords": [
             "people ops",
-            "operations research"
+            "operations research",
+            "hris",
+            "gtm",
+            "account manager",
+            "customer success",
+            "webinar",
+            "audio",
+            "arabic speaking",
+            "french speaking",
+            "german speaking",
+            "spanish speaking"
           ]
         },
         {
@@ -1210,6 +1417,26 @@
             "registration fee",
             "telegram"
           ]
+        },
+        {
+          "name": "Listing & vendor pages",
+          "weight": -40,
+          "scope": "title",
+          "keywords": [
+            "jobs",
+            "vacancies",
+            "careerjet",
+            "gokazini",
+            "latest jobs",
+            "open roles",
+            "pos system",
+            "pos systems",
+            "pos software",
+            "point of sale software",
+            "pos development",
+            "software development company"
+          ],
+          "red_flag": false
         }
       ]
     }

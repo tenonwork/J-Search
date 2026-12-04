@@ -254,10 +254,9 @@
     "location": "Remote (Worldwide)",
     "url": "https://himalayas.app/companies/xperteez-technology/jobs/sr-full-stack-software-engineer-remote-contract?utm_source=api",
     "desc": "Full-stack software engineer for a remote contract project using Python, React, TypeScript, and Postgres.",
-    "stored_score": -55,
+    "stored_score": -15,
     "stored_red_flags": [
-      "sr",
-      "sr."
+      "sr"
     ],
     "origin": "himalayas",
     "batch_id": "20261118T121955-d9e1a4",

@@ -11,7 +11,8 @@
     "Removed double counts (claude code, model context protocol, coding/python instructor, it trainer, part-time in Wide Good matches). Entry tier keeps one term per concept.",
     "Degree required is narrowed to explicit 'degree required' phrasings; generic bs/b.s./beng/degree in computer science are soft -10. Experience threshold adds 3+ years and 3-5 years variants.",
     "Entry tier: intern/internship is a soft -10; Scam signals is a -40 red flag; entry removes annotation/rater/ai trainer/customer support/tutor from Off-target roles.",
-    "The Focused regression check uses the measured post-edit global-core score (19) as its min_score."
+    "The Focused regression check uses the measured post-edit global-core score (19) as its min_score.",
+    "Content revision 3.2: 3+ years moved from the hard Experience threshold to the soft -15 Experience (soft) group; sr. removed from Seniority; local profiles add a title-scoped Listing & vendor pages group; Off-target roles add HRIS, GTM, account manager, customer success, webinar, audio and language-speaking terms."
   ],
   "regression_checks": [
     {
@@ -134,7 +135,6 @@
             "chief technology officer",
             "chief executive",
             "sr",
-            "sr.",
             "lead",
             "architect",
             "vp",
@@ -162,11 +162,19 @@
             "5 years of experience",
             "5-7 years",
             "4-6 years",
+            "5+ yrs"
+          ]
+        },
+        {
+          "name": "Experience (soft)",
+          "weight": -15,
+          "scope": "both",
+          "red_flag": false,
+          "keywords": [
             "3+ years",
             "3-5 years",
             "3–5 years",
-            "3 to 5 years",
-            "5+ yrs"
+            "3 to 5 years"
           ]
         },
         {
@@ -308,7 +316,17 @@
             "accountant",
             "designer",
             "content writer",
-            "copywriter"
+            "copywriter",
+            "hris",
+            "gtm",
+            "account manager",
+            "customer success",
+            "webinar",
+            "audio",
+            "arabic speaking",
+            "french speaking",
+            "german speaking",
+            "spanish speaking"
           ]
         },
         {
@@ -498,7 +516,6 @@
             "chief technology officer",
             "chief executive",
             "sr",
-            "sr.",
             "lead",
             "architect",
             "vp",
@@ -526,11 +543,19 @@
             "5 years of experience",
             "5-7 years",
             "4-6 years",
+            "5+ yrs"
+          ]
+        },
+        {
+          "name": "Experience (soft)",
+          "weight": -15,
+          "scope": "both",
+          "red_flag": false,
+          "keywords": [
             "3+ years",
             "3-5 years",
             "3–5 years",
-            "3 to 5 years",
-            "5+ yrs"
+            "3 to 5 years"
           ]
         },
         {
@@ -667,7 +692,17 @@
             "accountant",
             "designer",
             "content writer",
-            "copywriter"
+            "copywriter",
+            "hris",
+            "gtm",
+            "account manager",
+            "customer success",
+            "webinar",
+            "audio",
+            "arabic speaking",
+            "french speaking",
+            "german speaking",
+            "spanish speaking"
           ]
         },
         {
@@ -824,7 +859,6 @@
             "chief technology officer",
             "chief executive",
             "sr",
-            "sr.",
             "lead",
             "architect",
             "vp",
@@ -852,11 +886,19 @@
             "5 years of experience",
             "5-7 years",
             "4-6 years",
+            "5+ yrs"
+          ]
+        },
+        {
+          "name": "Experience (soft)",
+          "weight": -15,
+          "scope": "both",
+          "red_flag": false,
+          "keywords": [
             "3+ years",
             "3-5 years",
             "3–5 years",
-            "3 to 5 years",
-            "5+ yrs"
+            "3 to 5 years"
           ]
         },
         {
@@ -991,7 +1033,17 @@
             "accountant",
             "designer",
             "content writer",
-            "copywriter"
+            "copywriter",
+            "hris",
+            "gtm",
+            "account manager",
+            "customer success",
+            "webinar",
+            "audio",
+            "arabic speaking",
+            "french speaking",
+            "german speaking",
+            "spanish speaking"
           ]
         },
         {
@@ -1175,7 +1227,6 @@
             "chief technology officer",
             "chief executive",
             "sr",
-            "sr.",
             "lead",
             "architect",
             "vp",
@@ -1203,11 +1254,19 @@
             "5 years of experience",
             "5-7 years",
             "4-6 years",
+            "5+ yrs"
+          ]
+        },
+        {
+          "name": "Experience (soft)",
+          "weight": -15,
+          "scope": "both",
+          "red_flag": false,
+          "keywords": [
             "3+ years",
             "3-5 years",
             "3–5 years",
-            "3 to 5 years",
-            "5+ yrs"
+            "3 to 5 years"
           ]
         },
         {
@@ -1346,7 +1405,17 @@
             "accountant",
             "designer",
             "content writer",
-            "copywriter"
+            "copywriter",
+            "hris",
+            "gtm",
+            "account manager",
+            "customer success",
+            "webinar",
+            "audio",
+            "arabic speaking",
+            "french speaking",
+            "german speaking",
+            "spanish speaking"
           ]
         },
         {
@@ -1393,6 +1462,26 @@
             "b.s.",
             "beng",
             "degree in computer science"
+          ]
+        },
+        {
+          "name": "Listing & vendor pages",
+          "weight": -40,
+          "scope": "title",
+          "red_flag": false,
+          "keywords": [
+            "jobs",
+            "vacancies",
+            "careerjet",
+            "gokazini",
+            "latest jobs",
+            "open roles",
+            "pos system",
+            "pos systems",
+            "pos software",
+            "point of sale software",
+            "pos development",
+            "software development company"
           ]
         }
       ]
@@ -1534,7 +1623,6 @@
             "chief technology officer",
             "chief executive",
             "sr",
-            "sr.",
             "lead",
             "architect",
             "vp",
@@ -1563,11 +1651,19 @@
             "5 years of experience",
             "5-7 years",
             "4-6 years",
+            "5+ yrs"
+          ]
+        },
+        {
+          "name": "Experience (soft)",
+          "weight": -15,
+          "scope": "both",
+          "red_flag": false,
+          "keywords": [
             "3+ years",
             "3-5 years",
             "3–5 years",
-            "3 to 5 years",
-            "5+ yrs"
+            "3 to 5 years"
           ]
         },
         {
@@ -1701,7 +1797,17 @@
             "accountant",
             "designer",
             "content writer",
-            "copywriter"
+            "copywriter",
+            "hris",
+            "gtm",
+            "account manager",
+            "customer success",
+            "webinar",
+            "audio",
+            "arabic speaking",
+            "french speaking",
+            "german speaking",
+            "spanish speaking"
           ]
         },
         {
@@ -1748,6 +1854,26 @@
             "b.s.",
             "beng",
             "degree in computer science"
+          ]
+        },
+        {
+          "name": "Listing & vendor pages",
+          "weight": -40,
+          "scope": "title",
+          "red_flag": false,
+          "keywords": [
+            "jobs",
+            "vacancies",
+            "careerjet",
+            "gokazini",
+            "latest jobs",
+            "open roles",
+            "pos system",
+            "pos systems",
+            "pos software",
+            "point of sale software",
+            "pos development",
+            "software development company"
           ]
         }
       ]
@@ -1852,7 +1978,6 @@
             "chief technology officer",
             "chief executive",
             "sr",
-            "sr.",
             "lead",
             "architect",
             "vp",
@@ -1881,11 +2006,19 @@
             "5 years of experience",
             "5-7 years",
             "4-6 years",
+            "5+ yrs"
+          ]
+        },
+        {
+          "name": "Experience (soft)",
+          "weight": -15,
+          "scope": "both",
+          "red_flag": false,
+          "keywords": [
             "3+ years",
             "3-5 years",
             "3–5 years",
-            "3 to 5 years",
-            "5+ yrs"
+            "3 to 5 years"
           ]
         },
         {
@@ -2017,7 +2150,17 @@
             "accountant",
             "designer",
             "content writer",
-            "copywriter"
+            "copywriter",
+            "hris",
+            "gtm",
+            "account manager",
+            "customer success",
+            "webinar",
+            "audio",
+            "arabic speaking",
+            "french speaking",
+            "german speaking",
+            "spanish speaking"
           ]
         },
         {
@@ -2077,6 +2220,26 @@
             "b.s.",
             "beng",
             "degree in computer science"
+          ]
+        },
+        {
+          "name": "Listing & vendor pages",
+          "weight": -40,
+          "scope": "title",
+          "red_flag": false,
+          "keywords": [
+            "jobs",
+            "vacancies",
+            "careerjet",
+            "gokazini",
+            "latest jobs",
+            "open roles",
+            "pos system",
+            "pos systems",
+            "pos software",
+            "point of sale software",
+            "pos development",
+            "software development company"
           ]
         }
       ]
@@ -2198,7 +2361,6 @@
             "lead",
             "architect",
             "sr",
-            "sr.",
             "vp",
             "cto",
             "president",
@@ -2224,11 +2386,19 @@
             "5 years of experience",
             "5-7 years",
             "4-6 years",
+            "5+ yrs"
+          ]
+        },
+        {
+          "name": "Experience (soft)",
+          "weight": -15,
+          "scope": "both",
+          "red_flag": false,
+          "keywords": [
             "3+ years",
             "3-5 years",
             "3–5 years",
-            "3 to 5 years",
-            "5+ yrs"
+            "3 to 5 years"
           ]
         },
         {
@@ -2367,7 +2537,17 @@
             "accountant",
             "designer",
             "content writer",
-            "copywriter"
+            "copywriter",
+            "hris",
+            "gtm",
+            "account manager",
+            "customer success",
+            "webinar",
+            "audio",
+            "arabic speaking",
+            "french speaking",
+            "german speaking",
+            "spanish speaking"
           ]
         },
         {
@@ -2586,7 +2766,6 @@
             "lead",
             "architect",
             "sr",
-            "sr.",
             "vp",
             "cto",
             "president",
@@ -2613,11 +2792,19 @@
             "5 years of experience",
             "5-7 years",
             "4-6 years",
+            "5+ yrs"
+          ]
+        },
+        {
+          "name": "Experience (soft)",
+          "weight": -15,
+          "scope": "both",
+          "red_flag": false,
+          "keywords": [
             "3+ years",
             "3-5 years",
             "3–5 years",
-            "3 to 5 years",
-            "5+ yrs"
+            "3 to 5 years"
           ]
         },
         {
@@ -2750,7 +2937,17 @@
             "accountant",
             "designer",
             "content writer",
-            "copywriter"
+            "copywriter",
+            "hris",
+            "gtm",
+            "account manager",
+            "customer success",
+            "webinar",
+            "audio",
+            "arabic speaking",
+            "french speaking",
+            "german speaking",
+            "spanish speaking"
           ]
         },
         {
@@ -2832,6 +3029,26 @@
             "earn $",
             "earn up to $",
             "unlimited earning"
+          ]
+        },
+        {
+          "name": "Listing & vendor pages",
+          "weight": -40,
+          "scope": "title",
+          "red_flag": false,
+          "keywords": [
+            "jobs",
+            "vacancies",
+            "careerjet",
+            "gokazini",
+            "latest jobs",
+            "open roles",
+            "pos system",
+            "pos systems",
+            "pos software",
+            "point of sale software",
+            "pos development",
+            "software development company"
           ]
         }
       ]

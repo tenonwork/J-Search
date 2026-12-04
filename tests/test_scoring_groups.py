@@ -345,7 +345,7 @@ class V2ProfileTests(unittest.TestCase):
         self.assertEqual(group["kind"], "dealbreaker")
 
 
-class V31MatcherBehaviourTests(unittest.TestCase):
+class V32MatcherBehaviourTests(unittest.TestCase):
     def setUp(self):
         self.config = tier_profiles.v2_scoring_config(
             "global-core", path=V2_FIXTURE
@@ -363,21 +363,32 @@ class V31MatcherBehaviourTests(unittest.TestCase):
         )
         self.assertEqual((score, matches, flags), (0, [], []))
 
-    def test_sr_with_a_trailing_period_flags_from_the_title(self):
-        score, _matches, flags = score_job(
-            _job("Sr. Engineer", ""), self.config
-        )
-        self.assertIn("sr.", flags)
-        self.assertLess(score, 0)
+    def test_sr_flags_once_for_period_and_non_period_titles(self):
+        for title, expected in (
+            ("Sr. Engineer", "sr"),
+            ("Sr Engineer", "sr"),
+            ("Senior Engineer", "senior"),
+        ):
+            with self.subTest(title=title):
+                score, _matches, flags = score_job(_job(title, ""), self.config)
+                self.assertEqual(score, -40)
+                self.assertEqual(flags, [expected])
 
-    def test_experience_threshold_variants_flag(self):
-        for term in ("3+ years", "3-5 years", "3\u20135 years"):
+    def test_early_experience_variants_are_soft(self):
+        for term in ("3+ years", "3-5 years", "3\u20135 years", "3 to 5 years"):
             with self.subTest(term=term):
                 score, _matches, flags = score_job(
                     _job("Software Engineer", f"{term} experience"), self.config
                 )
-                self.assertEqual(score, -40)
-                self.assertEqual(flags, [term])
+                self.assertEqual(score, -15)
+                self.assertEqual(flags, [])
+
+    def test_five_plus_years_is_still_a_hard_flag(self):
+        score, _matches, flags = score_job(
+            _job("Software Engineer", "5+ years experience"), self.config
+        )
+        self.assertEqual(score, -40)
+        self.assertEqual(flags, ["5+ years"])
 
     def test_entry_level_hyphen_matches_only_the_entry_tiers(self):
         for profile_id in ("global-entry", "local-entry"):
@@ -408,6 +419,47 @@ class V31MatcherBehaviourTests(unittest.TestCase):
             self.config,
         )
         self.assertEqual((score, matches, flags), (10, ["mcp"], []))
+
+
+class V32TitleDealbreakerTests(unittest.TestCase):
+    LOCAL_PROFILES = ("local-core", "local-adjacent", "local-wide", "local-entry")
+    ALL_PROFILES = (
+        "global-core", "global-adjacent", "global-wide", "local-core",
+        "local-adjacent", "local-wide", "global-entry", "local-entry",
+    )
+
+    def test_listing_and_vendor_pages_are_hidden_in_every_local_profile(self):
+        for profile_id in self.LOCAL_PROFILES:
+            config = tier_profiles.v2_scoring_config(
+                profile_id, path=V2_FIXTURE
+            )
+            for title in (
+                "IT Support Jobs - Latest Jobs in Kenya",
+                "POS System in Kenya | Retail POS Software",
+            ):
+                with self.subTest(profile=profile_id, title=title):
+                    job = _job(title, source="local")
+                    self.assertLess(score_job(job, config)[0], 0)
+                    self.assertFalse(passes_filters(job, config, "balanced"))
+
+            with self.subTest(profile=profile_id, title="POS Support Technician"):
+                job = _job("POS Support Technician", source="local")
+                self.assertTrue(passes_filters(job, config, "balanced"))
+
+    def test_new_off_target_terms_hide_hris_and_customer_success(self):
+        for profile_id in self.ALL_PROFILES:
+            config = tier_profiles.v2_scoring_config(
+                profile_id, path=V2_FIXTURE
+            )
+            for title, expected in (
+                ("HRIS Analyst", "hris"),
+                ("Customer Success Manager", "customer success"),
+            ):
+                with self.subTest(profile=profile_id, title=title):
+                    job = _job(title, source="global")
+                    _score, _matches, flags = score_job(job, config)
+                    self.assertIn(expected, flags)
+                    self.assertFalse(passes_filters(job, config, "balanced"))
 
 
 class V2LoaderWarningTests(unittest.TestCase):
