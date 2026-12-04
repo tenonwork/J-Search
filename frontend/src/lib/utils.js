@@ -88,21 +88,53 @@ export function passesFilters(job, filters, strictness) {
   return lossReason(job, filters, strictness) === null;
 }
 
-export function rankValue(job) {
-  const rank = Number(job?.rankScore);
-  if (Number.isFinite(rank)) return rank;
+export function matchesSearch(job, query) {
+  const tokens = String(query || '')
+    .toLowerCase()
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean);
+  if (!tokens.length) return true;
+  const text = `${job?.company || ''} ${job?.title || ''}`.toLowerCase();
+  return tokens.every((token) => text.includes(token));
+}
+
+function regionBucket(job) {
+  return job?.regionRestricted ? 1 : 0;
+}
+
+function scoreValue(job) {
   return Number(job?.score) || 0;
+}
+
+function newestValue(job) {
+  const id = Number(job?.id);
+  return Number.isFinite(id) ? id : 0;
 }
 
 export function sortJobs(jobs, sortOrder) {
   const sorted = [...jobs];
+  const byRegion = (a, b) => regionBucket(a) - regionBucket(b);
+
   if (sortOrder === 'lowest') {
-    return sorted.sort((a, b) => rankValue(a) - rankValue(b));
+    return sorted.sort(
+      (a, b) =>
+        byRegion(a, b) ||
+        scoreValue(a) - scoreValue(b) ||
+        newestValue(b) - newestValue(a),
+    );
   }
   if (sortOrder === 'newest') {
-    return sorted.sort((a, b) => (b.id ?? 0) - (a.id ?? 0));
+    return sorted.sort(
+      (a, b) => byRegion(a, b) || newestValue(b) - newestValue(a),
+    );
   }
-  return sorted.sort((a, b) => rankValue(b) - rankValue(a));
+  return sorted.sort(
+    (a, b) =>
+      byRegion(a, b) ||
+      scoreValue(b) - scoreValue(a) ||
+      newestValue(b) - newestValue(a),
+  );
 }
 
 export function scoreTone(score) {

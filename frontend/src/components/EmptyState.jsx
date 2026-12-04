@@ -1,6 +1,6 @@
 import { Radar, Sparkles } from 'lucide-react';
 
-export default function EmptyState({ title, message }) {
+export default function EmptyState({ title, message, action = null }) {
   return (
     <div className="glass-panel relative overflow-hidden px-6 py-16 text-center">
       <div className="pointer-events-none absolute left-1/2 top-0 h-48 w-72 -translate-x-1/2 rounded-full bg-cyan-400/[0.07] blur-3xl" />
@@ -10,6 +10,7 @@ export default function EmptyState({ title, message }) {
       </div>
       <h3 className="relative mt-5 text-[15px] font-semibold text-slate-200">{title}</h3>
       <p className="relative mx-auto mt-2 max-w-md text-[12px] leading-relaxed text-slate-500">{message}</p>
+      {action}
     </div>
   );
 }

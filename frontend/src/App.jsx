@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowUpRight, Download, Layers3, Sparkles } from 'lucide-react';
 import Header from './components/Header';
 import PreferencesPanel from './components/PreferencesPanel';
@@ -19,6 +19,7 @@ import {
   keywordsForScope,
   lossReason,
   matchingHighlights,
+  matchesSearch,
   passesFilters,
   sortJobs,
 } from './lib/utils';
@@ -42,6 +43,7 @@ export default function App({ bootstrap }) {
   const [tab, setTab] = useState('global');
   const [strictness, setStrictness] = useState('balanced');
   const [sortOrder, setSortOrder] = useState('recommended');
+  const [query, setQuery] = useState('');
   const [appliedCount, setAppliedCount] = useState(Number(bootstrap.appliedCount) || 0);
   const [hiddenCount, setHiddenCount] = useState(Number(bootstrap.dismissedCount) || 0);
   const [profiles, setProfiles] = useState(bootstrap.profiles || {});
@@ -196,18 +198,36 @@ export default function App({ bootstrap }) {
     [jobs],
   );
 
-  const visibleJobs = useMemo(() => {
-    const filtered = jobs.filter(
+  const filteredJobs = useMemo(() => {
+    return jobs.filter(
       (job) => job.source === tab && passesFilters(job, activeFilters, strictness),
     );
-    return sortJobs(filtered, sortOrder);
-  }, [jobs, tab, activeFilters, strictness, sortOrder]);
+  }, [jobs, tab, activeFilters, strictness]);
+
+  const visibleJobs = useMemo(() => {
+    return sortJobs(
+      filteredJobs.filter((job) => matchesSearch(job, query)),
+      sortOrder,
+    );
+  }, [filteredJobs, query, sortOrder]);
+
+  const regionRestrictedCount = useMemo(
+    () => visibleJobs.filter((job) => job.regionRestricted).length,
+    [visibleJobs],
+  );
 
   const pageData = useMemo(() => paginate(visibleJobs, page), [visibleJobs, page]);
+  const restrictedBoundary = useMemo(
+    () => visibleJobs.findIndex((job) => job.regionRestricted),
+    [visibleJobs],
+  );
+  const pageOffset = pageData.start ? pageData.start - 1 : 0;
+  const dividerIndex =
+    restrictedBoundary >= pageOffset ? restrictedBoundary - pageOffset : -1;
 
   useEffect(() => {
     setPage(1);
-  }, [tab, keywords, strictness, sortOrder]);
+  }, [tab, keywords, strictness, sortOrder, query]);
 
   useEffect(() => {
     if (page > pageData.totalPages) setPage(pageData.totalPages);
@@ -318,7 +338,10 @@ export default function App({ bootstrap }) {
             onStrictnessChange={setStrictness}
             sortOrder={sortOrder}
             onSortChange={setSortOrder}
+            searchQuery={query}
+            onSearchChange={setQuery}
             visibleCount={visibleJobs.length}
+            totalVisible={filteredJobs.length}
             profiles={profiles[tab] || []}
             activeProfileId={activeProfiles[tab]?.id || 'custom'}
             onProfileChange={changeProfile}
@@ -357,11 +380,27 @@ export default function App({ bootstrap }) {
                 {exporting === 'docx' ? 'Exporting…' : 'Export Word'}
               </button>
               <Sparkles className="h-3 w-3 text-cyan-300/50" />
-              <span className="tabular-nums">{visibleJobs.length}</span>
-              result{visibleJobs.length === 1 ? '' : 's'}
+              {query.trim() ? (
+                <>
+                  <span className="tabular-nums">{visibleJobs.length}</span>
+                  <span>of</span>
+                  <span className="tabular-nums">{filteredJobs.length}</span>
+                  result{filteredJobs.length === 1 ? '' : 's'}
+                </>
+              ) : (
+                <>
+                  <span className="tabular-nums">{visibleJobs.length}</span>
+                  result{visibleJobs.length === 1 ? '' : 's'}
+                </>
+              )}
               {activeFocus > 0 && (
                 <span className="ml-1 hidden rounded-md border border-cyan-400/10 bg-cyan-400/[0.04] px-1.5 py-0.5 text-[9px] text-cyan-300/60 sm:inline">
                   {activeFocus} highlight signals
+                </span>
+              )}
+              {regionRestrictedCount > 0 && (
+                <span className="ml-1 hidden rounded-md border border-orange-400/10 bg-orange-500/[0.04] px-1.5 py-0.5 text-[9px] text-orange-200/70 sm:inline">
+                  {regionRestrictedCount} region-restricted sorted last
                 </span>
               )}
             </div>
@@ -369,17 +408,39 @@ export default function App({ bootstrap }) {
 
           {visibleJobs.length ? (
             <div className="space-y-2.5">
-              {pageData.items.map((job) => (
-                <JobCard
-                  key={job.key || `${job.source}-${job.url}-${job.title}`}
-                  job={job}
-                  focused={isFocused(job, activeFilters)}
-                  onReview={setDrawerJob}
-                  onApplied={(target) => decide(target, 'applied')}
-                  onDismiss={setDecisionJob}
-                />
+              {pageData.items.map((job, index) => (
+                <Fragment key={job.key || `${job.source}-${job.url}-${job.title}`}>
+                  {index === dividerIndex && (
+                    <div className="flex items-center gap-3 px-1 pt-3 text-[9px] font-semibold uppercase tracking-[0.18em] text-orange-200/60">
+                      <span className="h-px flex-1 bg-orange-400/10" />
+                      Region-restricted roles · sorted last
+                      <span className="h-px flex-1 bg-orange-400/10" />
+                    </div>
+                  )}
+                  <JobCard
+                    job={job}
+                    focused={isFocused(job, activeFilters)}
+                    onReview={setDrawerJob}
+                    onApplied={(target) => decide(target, 'applied')}
+                    onDismiss={setDecisionJob}
+                  />
+                </Fragment>
               ))}
             </div>
+          ) : query.trim() ? (
+            <EmptyState
+              title={`No jobs match “${query.trim()}”`}
+              message="Try a company name, a shorter title, or clear the search to see the full feed again."
+              action={
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm mt-4"
+                  onClick={() => setQuery('')}
+                >
+                  Clear search
+                </button>
+              }
+            />
           ) : (
             <EmptyState
               title="No roles match this view"
