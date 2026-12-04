@@ -460,9 +460,9 @@ class ReadTimeRescoreTests(unittest.TestCase):
         self.run._global_jobs[0]["desc"] = "react"
 
         first, second = self._call()
-        self.assertEqual(first[0]["score"], 12)  # Role-type 8 + Core skills 4.
+        self.assertEqual(first[0]["score"], 4)  # Core skills 4; no Role-type group.
         self.assertEqual(first[0]["profile_id"], "global-core")
-        self.assertEqual(first[0]["profileName"], "Global core")
+        self.assertEqual(first[0]["profileName"], "Global Core")
         self.assertEqual(
             {key: value for key, value in first[0].items() if key != "scored_at"},
             {key: value for key, value in second[0].items() if key != "scored_at"},

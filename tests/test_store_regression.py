@@ -39,7 +39,7 @@ WWR_XML = b"""<?xml version="1.0" encoding="UTF-8"?>
       <link>https://example.com/wwr/1</link>
       <description>Build reliable systems.</description>
       <pubDate>Tue, 10 Nov 2026 10:00:00 +0000</pubDate>
-      <expires_at>2026-12-01T00:00:00Z</expires_at>
+      <expires_at>2099-12-01T00:00:00Z</expires_at>
     </item>
   </channel>
 </rss>
@@ -106,7 +106,7 @@ def _source_jobs():
         'description': '<p>Build defences.</p>',
         'locationRestrictions': [],
         'pubDate': 1794111616,
-        'expiryDate': 1796695842,
+        'expiryDate': 4102444800,
     })
 
     workingnomads = live._fetch_workingnomads(requester=_WnRequester())[0]
@@ -124,7 +124,7 @@ def _source_jobs():
             'jobUrl': 'https://jobs.ashbyhq.com/acme/1',
             'descriptionHtml': '<p>Build things.</p>',
             'publishedAt': '2026-11-01T00:00:00Z',
-            'expiresAt': '2026-12-01T00:00:00Z',
+            'expiresAt': '2099-12-01T00:00:00Z',
             'isListed': True,
         }],
     }, 'Acme', 'ats:acme')[0]
@@ -136,7 +136,7 @@ def _source_jobs():
             'absolute_url': 'https://boards.greenhouse.io/acme/jobs/1',
             'content': '<p>Build things.</p>',
             'first_published': '2026-11-01T00:00:00Z',
-            'application_deadline': '2026-12-01T00:00:00Z',
+            'application_deadline': '2099-12-01T00:00:00Z',
         }],
     }, 'Acme', 'ats:acme')[0]
 

@@ -176,10 +176,19 @@ class VisibilityRegressionTests(unittest.TestCase):
     def test_nearform_tech_lead_roles_become_hidden(self):
         for job_id in (8224, 8225, 8321):
             with self.subTest(job_id=job_id):
+                # v3.1 adds "lead" to the title-scoped Seniority dealbreakers,
+                # so the profile red flag is now the policy reason.
                 self.assertEqual(
-                    self.reason(job_id, include_title_excludes=False), ''
+                    self.reason(job_id, include_title_excludes=False),
+                    'redflag:lead',
                 )
-                self.assertEqual(self.reason(job_id), 'exclude:tech lead')
+                self.assertEqual(self.reason(job_id), 'redflag:lead')
+                self.assertEqual(
+                    job_dashboard._exclude_loss_reason(
+                        self.job(job_id), self.enabled_excludes()
+                    ),
+                    'exclude:tech lead',
+                )
                 self.assertFalse(job_dashboard.passes_filters(
                     self.job(job_id), self.strict_config, 'strict',
                     self.enabled_excludes(),
@@ -189,10 +198,15 @@ class VisibilityRegressionTests(unittest.TestCase):
         for job_id in (6106, 7915):
             with self.subTest(job_id=job_id):
                 self.assertEqual(
-                    self.reason(job_id, include_title_excludes=False), ''
+                    self.reason(job_id, include_title_excludes=False),
+                    'redflag:lead',
                 )
+                self.assertEqual(self.reason(job_id), 'redflag:lead')
                 self.assertEqual(
-                    self.reason(job_id), 'exclude:engineering lead'
+                    job_dashboard._exclude_loss_reason(
+                        self.job(job_id), self.enabled_excludes()
+                    ),
+                    'exclude:engineering lead',
                 )
                 self.assertFalse(job_dashboard.passes_filters(
                     self.job(job_id), self.strict_config, 'strict',
@@ -213,14 +227,20 @@ class VisibilityRegressionTests(unittest.TestCase):
                     self.enabled_excludes(),
                 ))
 
-    def test_support_engineer_and_xperteez_roles_stay_visible(self):
-        for job_id in (7547, 8392, 8062):
+    def test_support_engineer_stays_visible_and_senior_role_is_flagged(self):
+        for job_id in (7547, 8392):
             with self.subTest(job_id=job_id):
                 self.assertEqual(self.reason(job_id), '')
                 self.assertTrue(job_dashboard.passes_filters(
                     self.job(job_id), self.strict_config, 'strict',
                     self.enabled_excludes(),
                 ))
+        # v3.1 adds "sr"/"sr." to Seniority, so the Xperteez Sr. role is hidden.
+        self.assertEqual(self.reason(8062), 'redflag:sr')
+        self.assertFalse(job_dashboard.passes_filters(
+            self.job(8062), self.strict_config, 'strict',
+            self.enabled_excludes(),
+        ))
 
     def test_job_7581_stays_hidden_by_red_flag_after_new_excludes(self):
         self.assertEqual(self.reason(7581), 'redflag:5+ years')
@@ -303,9 +323,9 @@ class VisibilityRegressionTests(unittest.TestCase):
                     })
                 self.assertEqual(browser, python)
                 reasons = {item['id']: item['reason'] for item in browser}
-                self.assertEqual(reasons[8225], 'exclude:tech lead')
+                self.assertEqual(reasons[8225], 'redflag:lead')
                 self.assertEqual(
-                    reasons[6106], 'exclude:engineering lead'
+                    reasons[6106], 'redflag:lead'
                 )
                 self.assertEqual(
                     reasons[7608], 'exclude:support specialist'
@@ -338,7 +358,7 @@ class VisibilityRegressionTests(unittest.TestCase):
         }
         hidden = jobs['Software Engineer - AI Tooling']
         self.assertEqual(hidden['lossReason'], 'redflag:5+ years')
-        visible = jobs['SDK Engineer - Python']
+        visible = jobs['Software Engineer - Turso']
         self.assertIsNone(visible['lossReason'])
 
     def test_export_metadata_keeps_a_valid_reason_and_omits_visible_ones(self):

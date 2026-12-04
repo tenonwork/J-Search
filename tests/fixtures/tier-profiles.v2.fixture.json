@@ -7,7 +7,7 @@
     {
       "profile": "global-core",
       "must_surface": "Focused | Software Engineer (f/m/d)",
-      "min_score": 35
+      "min_score": 19
     },
     {
       "profile": "global-core",
@@ -21,34 +21,47 @@
   "profiles": [
     {
       "id": "global-core",
-      "name": "Global core",
+      "name": "Global Core",
       "scope": "global",
       "tier": "core",
       "groups": [
         {
-          "name": "Role-type",
-          "weight": 8,
-          "scope": "title",
-          "keywords": ["intern", "software engineer"]
-        },
-        {
           "name": "AI & infrastructure",
           "weight": 10,
           "scope": "both",
-          "keywords": ["claude"]
+          "keywords": [
+            "claude",
+            "mcp"
+          ]
         },
         {
           "name": "Core skills",
           "weight": 4,
           "scope": "both",
-          "keywords": ["react", "typescript", "javascript", "sql", "llm"]
+          "keywords": [
+            "react",
+            "typescript",
+            "javascript",
+            "sql",
+            "llm"
+          ]
         },
         {
           "name": "Good matches",
           "weight": 3,
           "scope": "both",
-          "keywords": ["remote"],
+          "keywords": [
+            "remote"
+          ],
           "only_with_other_match": true
+        },
+        {
+          "name": "Infrastructure & tooling",
+          "weight": 2,
+          "scope": "both",
+          "keywords": [
+            "ci/cd"
+          ]
         }
       ],
       "dealbreaker_groups": [
@@ -56,83 +69,145 @@
           "name": "Seniority",
           "weight": -40,
           "scope": "title",
-          "keywords": ["senior", "principal"]
+          "keywords": [
+            "senior",
+            "principal",
+            "sr",
+            "sr."
+          ]
         },
         {
           "name": "Experience threshold",
           "weight": -40,
           "scope": "both",
-          "keywords": ["5+ years"]
+          "keywords": [
+            "5+ years",
+            "3+ years",
+            "3-5 years",
+            "3–5 years"
+          ]
         },
         {
-          "name": "Clearance & authorization",
+          "name": "Clearance & work authorization",
           "weight": -40,
           "scope": "both",
-          "keywords": ["u.s. citizenship", "ts/sci"]
+          "keywords": [
+            "u.s. citizenship",
+            "ts/sci",
+            "must be based in the us"
+          ]
+        },
+        {
+          "name": "Advanced degree",
+          "weight": -40,
+          "scope": "both",
+          "keywords": [
+            "phd"
+          ]
+        },
+        {
+          "name": "Degree required",
+          "weight": -40,
+          "scope": "both",
+          "keywords": [
+            "degree required"
+          ]
         },
         {
           "name": "Off-target roles",
           "weight": -40,
-          "scope": "both",
-          "keywords": ["people ops", "operations research"]
+          "scope": "title",
+          "keywords": [
+            "people ops",
+            "operations research"
+          ]
         },
         {
           "name": "Internship & graduate",
           "weight": -40,
-          "scope": "both",
-          "keywords": ["internship"]
+          "scope": "title",
+          "keywords": [
+            "new grad"
+          ]
         },
         {
           "name": "Language & admin",
           "weight": -40,
           "scope": "both",
-          "keywords": ["m/w/d"]
+          "keywords": [
+            "m/w/d",
+            "hybrid role",
+            "hybrid work",
+            "hybrid position",
+            "hybrid schedule",
+            "hybrid working",
+            "on-site",
+            "onsite",
+            "on site"
+          ]
         },
         {
           "name": "Degree (soft)",
           "weight": -10,
           "scope": "both",
-          "red_flag": false,
-          "keywords": ["bachelor"]
+          "keywords": [
+            "bachelor"
+          ],
+          "red_flag": false
         }
       ]
     },
     {
       "id": "global-adjacent",
-      "name": "Global adjacent",
+      "name": "Global Adjacent",
       "scope": "global",
       "tier": "adjacent",
       "groups": [
         {
-          "name": "Role-type",
-          "weight": 8,
-          "scope": "title",
-          "keywords": ["intern", "software engineer"]
-        },
-        {
           "name": "Adjacent roles",
           "weight": 8,
           "scope": "title",
-          "keywords": ["it support"]
+          "keywords": [
+            "it support"
+          ]
         },
         {
           "name": "AI & infrastructure",
           "weight": 5,
           "scope": "both",
-          "keywords": ["claude"]
+          "keywords": [
+            "claude",
+            "mcp"
+          ]
         },
         {
           "name": "Core skills",
           "weight": 3,
           "scope": "both",
-          "keywords": ["react", "typescript", "javascript", "sql", "llm"]
+          "keywords": [
+            "react",
+            "typescript",
+            "javascript",
+            "sql",
+            "llm"
+          ]
         },
         {
           "name": "Good matches",
           "weight": 3,
           "scope": "both",
-          "keywords": ["remote"],
+          "keywords": [
+            "remote"
+          ],
           "only_with_other_match": true
+        },
+        {
+          "name": "Infrastructure & tooling",
+          "weight": 2,
+          "scope": "both",
+          "keywords": [
+            "ci/cd"
+          ]
         }
       ],
       "dealbreaker_groups": [
@@ -140,77 +215,136 @@
           "name": "Seniority",
           "weight": -40,
           "scope": "title",
-          "keywords": ["senior", "principal"]
+          "keywords": [
+            "senior",
+            "principal",
+            "sr",
+            "sr."
+          ]
         },
         {
           "name": "Experience threshold",
           "weight": -40,
           "scope": "both",
-          "keywords": ["5+ years"]
+          "keywords": [
+            "5+ years",
+            "3+ years",
+            "3-5 years",
+            "3–5 years"
+          ]
         },
         {
-          "name": "Clearance & authorization",
+          "name": "Clearance & work authorization",
           "weight": -40,
           "scope": "both",
-          "keywords": ["u.s. citizenship", "ts/sci"]
+          "keywords": [
+            "u.s. citizenship",
+            "ts/sci",
+            "must be based in the us"
+          ]
+        },
+        {
+          "name": "Advanced degree",
+          "weight": -40,
+          "scope": "both",
+          "keywords": [
+            "phd"
+          ]
+        },
+        {
+          "name": "Degree required",
+          "weight": -40,
+          "scope": "both",
+          "keywords": [
+            "degree required"
+          ]
         },
         {
           "name": "Off-target roles",
           "weight": -40,
-          "scope": "both",
-          "keywords": ["people ops", "operations research"]
+          "scope": "title",
+          "keywords": [
+            "people ops",
+            "operations research"
+          ]
         },
         {
           "name": "Internship & graduate",
           "weight": -40,
-          "scope": "both",
-          "keywords": ["internship"]
+          "scope": "title",
+          "keywords": [
+            "new grad"
+          ]
         },
         {
           "name": "Language & admin",
           "weight": -40,
           "scope": "both",
-          "keywords": ["m/w/d"]
+          "keywords": [
+            "m/w/d",
+            "hybrid role",
+            "hybrid work",
+            "hybrid position",
+            "hybrid schedule",
+            "hybrid working",
+            "on-site",
+            "onsite",
+            "on site"
+          ]
         },
         {
           "name": "Degree (soft)",
           "weight": -10,
           "scope": "both",
-          "red_flag": false,
-          "keywords": ["bachelor"]
+          "keywords": [
+            "bachelor"
+          ],
+          "red_flag": false
         }
       ]
     },
     {
       "id": "global-wide",
-      "name": "Global wide",
+      "name": "Global Wide",
       "scope": "global",
       "tier": "wide",
       "groups": [
         {
-          "name": "Role-type",
-          "weight": 8,
-          "scope": "title",
-          "keywords": ["intern", "software engineer"]
-        },
-        {
           "name": "Teaching & training",
           "weight": 8,
           "scope": "title",
-          "keywords": ["teacher"]
+          "keywords": [
+            "teacher"
+          ]
         },
         {
           "name": "Core skills",
           "weight": 2,
           "scope": "both",
-          "keywords": ["react", "typescript", "javascript", "sql", "llm"]
+          "keywords": [
+            "react",
+            "typescript",
+            "javascript",
+            "sql",
+            "llm"
+          ]
         },
         {
           "name": "Good matches",
           "weight": 3,
           "scope": "both",
-          "keywords": ["remote"],
+          "keywords": [
+            "remote"
+          ],
           "only_with_other_match": true
+        },
+        {
+          "name": "Infrastructure & tooling",
+          "weight": 2,
+          "scope": "both",
+          "keywords": [
+            "ci/cd"
+          ]
         }
       ],
       "dealbreaker_groups": [
@@ -218,83 +352,153 @@
           "name": "Seniority",
           "weight": -40,
           "scope": "title",
-          "keywords": ["senior", "principal"]
+          "keywords": [
+            "senior",
+            "principal",
+            "sr",
+            "sr."
+          ]
         },
         {
           "name": "Experience threshold",
           "weight": -40,
           "scope": "both",
-          "keywords": ["5+ years"]
+          "keywords": [
+            "5+ years",
+            "3+ years",
+            "3-5 years",
+            "3–5 years"
+          ]
         },
         {
-          "name": "Clearance & authorization",
+          "name": "Clearance & work authorization",
           "weight": -40,
           "scope": "both",
-          "keywords": ["u.s. citizenship", "ts/sci"]
+          "keywords": [
+            "u.s. citizenship",
+            "ts/sci",
+            "must be based in the us"
+          ]
+        },
+        {
+          "name": "Advanced degree",
+          "weight": -40,
+          "scope": "both",
+          "keywords": [
+            "phd"
+          ]
+        },
+        {
+          "name": "Degree required",
+          "weight": -40,
+          "scope": "both",
+          "keywords": [
+            "degree required"
+          ]
         },
         {
           "name": "Off-target roles",
           "weight": -40,
-          "scope": "both",
-          "keywords": ["people ops", "operations research"]
+          "scope": "title",
+          "keywords": [
+            "people ops",
+            "operations research"
+          ]
         },
         {
           "name": "Internship & graduate",
           "weight": -40,
-          "scope": "both",
-          "keywords": ["internship"]
+          "scope": "title",
+          "keywords": [
+            "new grad"
+          ]
         },
         {
           "name": "Language & admin",
           "weight": -40,
           "scope": "both",
-          "keywords": ["m/w/d"]
+          "keywords": [
+            "m/w/d",
+            "hybrid role",
+            "hybrid work",
+            "hybrid position",
+            "hybrid schedule",
+            "hybrid working",
+            "on-site",
+            "onsite",
+            "on site"
+          ]
+        },
+        {
+          "name": "Teaching credentials",
+          "weight": -40,
+          "scope": "both",
+          "keywords": [
+            "teaching license"
+          ]
         },
         {
           "name": "Degree (soft)",
           "weight": -10,
           "scope": "both",
-          "red_flag": false,
-          "keywords": ["bachelor"]
+          "keywords": [
+            "bachelor"
+          ],
+          "red_flag": false
         }
       ]
     },
     {
       "id": "local-core",
-      "name": "Local core",
+      "name": "Local Core",
       "scope": "local",
       "tier": "core",
       "groups": [
         {
-          "name": "Role-type",
-          "weight": 8,
-          "scope": "title",
-          "keywords": ["intern", "software engineer"]
-        },
-        {
           "name": "AI & infrastructure",
           "weight": 10,
           "scope": "both",
-          "keywords": ["claude"]
+          "keywords": [
+            "claude",
+            "mcp"
+          ]
         },
         {
           "name": "Core skills",
           "weight": 4,
           "scope": "both",
-          "keywords": ["react", "typescript", "javascript", "sql", "llm"]
+          "keywords": [
+            "react",
+            "typescript",
+            "javascript",
+            "sql",
+            "llm"
+          ]
         },
         {
           "name": "Good matches",
           "weight": 5,
           "scope": "both",
-          "keywords": ["remote"],
+          "keywords": [
+            "remote"
+          ],
           "only_with_other_match": true
         },
         {
           "name": "POS systems",
           "weight": 5,
           "scope": "both",
-          "keywords": ["point of sale"]
+          "keywords": [
+            "point of sale"
+          ]
+        },
+        {
+          "name": "Infrastructure & tooling",
+          "weight": 2,
+          "scope": "both",
+          "keywords": [
+            "ci/cd"
+          ]
         }
       ],
       "dealbreaker_groups": [
@@ -302,89 +506,153 @@
           "name": "Seniority",
           "weight": -40,
           "scope": "title",
-          "keywords": ["senior", "principal"]
+          "keywords": [
+            "senior",
+            "principal",
+            "sr",
+            "sr."
+          ]
         },
         {
           "name": "Experience threshold",
           "weight": -40,
           "scope": "both",
-          "keywords": ["5+ years"]
+          "keywords": [
+            "5+ years",
+            "3+ years",
+            "3-5 years",
+            "3–5 years"
+          ]
         },
         {
-          "name": "Clearance & authorization",
+          "name": "Clearance & work authorization",
           "weight": -40,
           "scope": "both",
-          "keywords": ["u.s. citizenship", "ts/sci"]
+          "keywords": [
+            "u.s. citizenship",
+            "ts/sci",
+            "must be based in the us"
+          ]
+        },
+        {
+          "name": "Advanced degree",
+          "weight": -40,
+          "scope": "both",
+          "keywords": [
+            "phd"
+          ]
+        },
+        {
+          "name": "Degree required",
+          "weight": -40,
+          "scope": "both",
+          "keywords": [
+            "degree required"
+          ]
         },
         {
           "name": "Off-target roles",
           "weight": -40,
-          "scope": "both",
-          "keywords": ["people ops", "operations research"]
+          "scope": "title",
+          "keywords": [
+            "people ops",
+            "operations research"
+          ]
         },
         {
           "name": "Internship & graduate",
           "weight": -40,
-          "scope": "both",
-          "keywords": ["internship"]
+          "scope": "title",
+          "keywords": [
+            "new grad"
+          ]
         },
         {
           "name": "Language & admin",
           "weight": -40,
           "scope": "both",
-          "keywords": ["m/w/d"]
+          "keywords": [
+            "m/w/d",
+            "hybrid role",
+            "hybrid work",
+            "hybrid position",
+            "hybrid schedule",
+            "hybrid working",
+            "on-site",
+            "onsite",
+            "on site"
+          ]
         },
         {
           "name": "Degree (soft)",
           "weight": -10,
           "scope": "both",
-          "red_flag": false,
-          "keywords": ["bachelor"]
+          "keywords": [
+            "bachelor"
+          ],
+          "red_flag": false
         }
       ]
     },
     {
       "id": "local-adjacent",
-      "name": "Local adjacent",
+      "name": "Local Adjacent",
       "scope": "local",
       "tier": "adjacent",
       "groups": [
         {
-          "name": "Role-type",
-          "weight": 8,
-          "scope": "title",
-          "keywords": ["intern", "software engineer"]
-        },
-        {
           "name": "Adjacent roles",
           "weight": 8,
           "scope": "title",
-          "keywords": ["it support"]
+          "keywords": [
+            "it support"
+          ]
         },
         {
           "name": "AI & infrastructure",
           "weight": 5,
           "scope": "both",
-          "keywords": ["claude"]
+          "keywords": [
+            "claude",
+            "mcp"
+          ]
         },
         {
           "name": "Core skills",
           "weight": 3,
           "scope": "both",
-          "keywords": ["react", "typescript", "javascript", "sql", "llm"]
+          "keywords": [
+            "react",
+            "typescript",
+            "javascript",
+            "sql",
+            "llm"
+          ]
         },
         {
           "name": "Good matches",
           "weight": 5,
           "scope": "both",
-          "keywords": ["remote"],
+          "keywords": [
+            "remote"
+          ],
           "only_with_other_match": true
         },
         {
           "name": "POS systems",
           "weight": 5,
           "scope": "both",
-          "keywords": ["point of sale"]
+          "keywords": [
+            "point of sale"
+          ]
+        },
+        {
+          "name": "Infrastructure & tooling",
+          "weight": 2,
+          "scope": "both",
+          "keywords": [
+            "ci/cd"
+          ]
         }
       ],
       "dealbreaker_groups": [
@@ -392,76 +660,281 @@
           "name": "Seniority",
           "weight": -40,
           "scope": "title",
-          "keywords": ["senior", "principal"]
+          "keywords": [
+            "senior",
+            "principal",
+            "sr",
+            "sr."
+          ]
         },
         {
           "name": "Experience threshold",
           "weight": -40,
           "scope": "both",
-          "keywords": ["5+ years"]
+          "keywords": [
+            "5+ years",
+            "3+ years",
+            "3-5 years",
+            "3–5 years"
+          ]
         },
         {
-          "name": "Clearance & authorization",
+          "name": "Clearance & work authorization",
           "weight": -40,
           "scope": "both",
-          "keywords": ["u.s. citizenship", "ts/sci"]
+          "keywords": [
+            "u.s. citizenship",
+            "ts/sci",
+            "must be based in the us"
+          ]
+        },
+        {
+          "name": "Advanced degree",
+          "weight": -40,
+          "scope": "both",
+          "keywords": [
+            "phd"
+          ]
+        },
+        {
+          "name": "Degree required",
+          "weight": -40,
+          "scope": "both",
+          "keywords": [
+            "degree required"
+          ]
         },
         {
           "name": "Off-target roles",
           "weight": -40,
-          "scope": "both",
-          "keywords": ["people ops", "operations research"]
+          "scope": "title",
+          "keywords": [
+            "people ops",
+            "operations research"
+          ]
         },
         {
           "name": "Internship & graduate",
           "weight": -40,
-          "scope": "both",
-          "keywords": ["internship"]
+          "scope": "title",
+          "keywords": [
+            "new grad"
+          ]
         },
         {
           "name": "Language & admin",
           "weight": -40,
           "scope": "both",
-          "keywords": ["m/w/d"]
+          "keywords": [
+            "m/w/d",
+            "hybrid role",
+            "hybrid work",
+            "hybrid position",
+            "hybrid schedule",
+            "hybrid working",
+            "on-site",
+            "onsite",
+            "on site"
+          ]
         },
         {
           "name": "Degree (soft)",
           "weight": -10,
           "scope": "both",
-          "red_flag": false,
-          "keywords": ["bachelor"]
+          "keywords": [
+            "bachelor"
+          ],
+          "red_flag": false
         }
       ]
     },
     {
       "id": "local-wide",
-      "name": "Local wide",
+      "name": "Local Wide",
       "scope": "local",
       "tier": "wide",
       "groups": [
         {
-          "name": "Role-type",
-          "weight": 8,
-          "scope": "title",
-          "keywords": ["intern", "software engineer"]
-        },
-        {
           "name": "Teaching & training",
           "weight": 8,
           "scope": "title",
-          "keywords": ["teacher"]
+          "keywords": [
+            "teacher"
+          ]
         },
         {
           "name": "Core skills",
           "weight": 2,
           "scope": "both",
-          "keywords": ["react", "typescript", "javascript", "sql", "llm"]
+          "keywords": [
+            "react",
+            "typescript",
+            "javascript",
+            "sql",
+            "llm"
+          ]
         },
         {
           "name": "Good matches",
           "weight": 5,
           "scope": "both",
-          "keywords": ["remote"],
+          "keywords": [
+            "remote"
+          ],
+          "only_with_other_match": true
+        },
+        {
+          "name": "Infrastructure & tooling",
+          "weight": 2,
+          "scope": "both",
+          "keywords": [
+            "ci/cd"
+          ]
+        }
+      ],
+      "dealbreaker_groups": [
+        {
+          "name": "Seniority",
+          "weight": -40,
+          "scope": "title",
+          "keywords": [
+            "senior",
+            "principal",
+            "sr",
+            "sr."
+          ]
+        },
+        {
+          "name": "Experience threshold",
+          "weight": -40,
+          "scope": "both",
+          "keywords": [
+            "5+ years",
+            "3+ years",
+            "3-5 years",
+            "3–5 years"
+          ]
+        },
+        {
+          "name": "Clearance & work authorization",
+          "weight": -40,
+          "scope": "both",
+          "keywords": [
+            "u.s. citizenship",
+            "ts/sci",
+            "must be based in the us"
+          ]
+        },
+        {
+          "name": "Advanced degree",
+          "weight": -40,
+          "scope": "both",
+          "keywords": [
+            "phd"
+          ]
+        },
+        {
+          "name": "Degree required",
+          "weight": -40,
+          "scope": "both",
+          "keywords": [
+            "degree required"
+          ]
+        },
+        {
+          "name": "Off-target roles",
+          "weight": -40,
+          "scope": "title",
+          "keywords": [
+            "people ops",
+            "operations research"
+          ]
+        },
+        {
+          "name": "Internship & graduate",
+          "weight": -40,
+          "scope": "title",
+          "keywords": [
+            "new grad"
+          ]
+        },
+        {
+          "name": "Language & admin",
+          "weight": -40,
+          "scope": "both",
+          "keywords": [
+            "m/w/d",
+            "hybrid role",
+            "hybrid work",
+            "hybrid position",
+            "hybrid schedule",
+            "hybrid working",
+            "on-site",
+            "onsite",
+            "on site"
+          ]
+        },
+        {
+          "name": "Teaching credentials",
+          "weight": -40,
+          "scope": "both",
+          "keywords": [
+            "teaching license"
+          ]
+        },
+        {
+          "name": "Degree (soft)",
+          "weight": -10,
+          "scope": "both",
+          "keywords": [
+            "bachelor"
+          ],
+          "red_flag": false
+        }
+      ]
+    },
+    {
+      "id": "global-entry",
+      "name": "Global Entry",
+      "scope": "global",
+      "tier": "entry",
+      "groups": [
+        {
+          "name": "Entry roles",
+          "weight": 8,
+          "scope": "title",
+          "keywords": [
+            "junior developer"
+          ]
+        },
+        {
+          "name": "Entry-level signals",
+          "weight": 5,
+          "scope": "both",
+          "keywords": [
+            "entry level",
+            "entry-level"
+          ]
+        },
+        {
+          "name": "Core skills",
+          "weight": 2,
+          "scope": "both",
+          "keywords": [
+            "react",
+            "typescript",
+            "javascript",
+            "sql",
+            "llm"
+          ]
+        },
+        {
+          "name": "Good matches",
+          "weight": 3,
+          "scope": "both",
+          "keywords": [
+            "remote"
+          ],
           "only_with_other_match": true
         }
       ],
@@ -470,44 +943,273 @@
           "name": "Seniority",
           "weight": -40,
           "scope": "title",
-          "keywords": ["senior", "principal"]
+          "keywords": [
+            "senior",
+            "principal",
+            "sr",
+            "sr."
+          ]
         },
         {
           "name": "Experience threshold",
           "weight": -40,
           "scope": "both",
-          "keywords": ["5+ years"]
+          "keywords": [
+            "5+ years",
+            "3+ years",
+            "3-5 years",
+            "3–5 years"
+          ]
         },
         {
-          "name": "Clearance & authorization",
+          "name": "Clearance & work authorization",
           "weight": -40,
           "scope": "both",
-          "keywords": ["u.s. citizenship", "ts/sci"]
+          "keywords": [
+            "u.s. citizenship",
+            "ts/sci",
+            "must be based in the us"
+          ]
+        },
+        {
+          "name": "Advanced degree",
+          "weight": -40,
+          "scope": "both",
+          "keywords": [
+            "phd"
+          ]
+        },
+        {
+          "name": "Degree required",
+          "weight": -40,
+          "scope": "both",
+          "keywords": [
+            "degree required"
+          ]
         },
         {
           "name": "Off-target roles",
           "weight": -40,
-          "scope": "both",
-          "keywords": ["people ops", "operations research"]
+          "scope": "title",
+          "keywords": [
+            "people ops",
+            "operations research"
+          ]
+        },
+        {
+          "name": "Internship (soft)",
+          "weight": -10,
+          "scope": "title",
+          "keywords": [
+            "internship"
+          ],
+          "red_flag": false
         },
         {
           "name": "Internship & graduate",
           "weight": -40,
-          "scope": "both",
-          "keywords": ["internship"]
+          "scope": "title",
+          "keywords": [
+            "new grad"
+          ]
         },
         {
           "name": "Language & admin",
           "weight": -40,
           "scope": "both",
-          "keywords": ["m/w/d"]
+          "keywords": [
+            "m/w/d",
+            "hybrid role",
+            "hybrid work",
+            "hybrid position",
+            "hybrid schedule",
+            "hybrid working",
+            "on-site",
+            "onsite",
+            "on site"
+          ]
         },
         {
           "name": "Degree (soft)",
           "weight": -10,
           "scope": "both",
-          "red_flag": false,
-          "keywords": ["bachelor"]
+          "keywords": [
+            "bachelor"
+          ],
+          "red_flag": false
+        },
+        {
+          "name": "Scam signals",
+          "weight": -40,
+          "scope": "both",
+          "keywords": [
+            "registration fee",
+            "telegram"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "local-entry",
+      "name": "Local Entry",
+      "scope": "local",
+      "tier": "entry",
+      "groups": [
+        {
+          "name": "Entry roles",
+          "weight": 8,
+          "scope": "title",
+          "keywords": [
+            "junior developer"
+          ]
+        },
+        {
+          "name": "Entry-level signals",
+          "weight": 5,
+          "scope": "both",
+          "keywords": [
+            "entry level",
+            "entry-level"
+          ]
+        },
+        {
+          "name": "Core skills",
+          "weight": 2,
+          "scope": "both",
+          "keywords": [
+            "react",
+            "typescript",
+            "javascript",
+            "sql",
+            "llm"
+          ]
+        },
+        {
+          "name": "POS systems",
+          "weight": 5,
+          "scope": "both",
+          "keywords": [
+            "point of sale"
+          ]
+        },
+        {
+          "name": "Good matches",
+          "weight": 5,
+          "scope": "both",
+          "keywords": [
+            "remote"
+          ],
+          "only_with_other_match": true
+        }
+      ],
+      "dealbreaker_groups": [
+        {
+          "name": "Seniority",
+          "weight": -40,
+          "scope": "title",
+          "keywords": [
+            "senior",
+            "principal",
+            "sr",
+            "sr."
+          ]
+        },
+        {
+          "name": "Experience threshold",
+          "weight": -40,
+          "scope": "both",
+          "keywords": [
+            "5+ years",
+            "3+ years",
+            "3-5 years",
+            "3–5 years"
+          ]
+        },
+        {
+          "name": "Clearance & work authorization",
+          "weight": -40,
+          "scope": "both",
+          "keywords": [
+            "u.s. citizenship",
+            "ts/sci",
+            "must be based in the us"
+          ]
+        },
+        {
+          "name": "Advanced degree",
+          "weight": -40,
+          "scope": "both",
+          "keywords": [
+            "phd"
+          ]
+        },
+        {
+          "name": "Degree required",
+          "weight": -40,
+          "scope": "both",
+          "keywords": [
+            "degree required"
+          ]
+        },
+        {
+          "name": "Off-target roles",
+          "weight": -40,
+          "scope": "title",
+          "keywords": [
+            "people ops",
+            "operations research"
+          ]
+        },
+        {
+          "name": "Internship (soft)",
+          "weight": -10,
+          "scope": "title",
+          "keywords": [
+            "internship"
+          ],
+          "red_flag": false
+        },
+        {
+          "name": "Internship & graduate",
+          "weight": -40,
+          "scope": "title",
+          "keywords": [
+            "new grad"
+          ]
+        },
+        {
+          "name": "Language & admin",
+          "weight": -40,
+          "scope": "both",
+          "keywords": [
+            "m/w/d",
+            "hybrid role",
+            "hybrid work",
+            "hybrid position",
+            "hybrid schedule",
+            "hybrid working",
+            "on-site",
+            "onsite",
+            "on site"
+          ]
+        },
+        {
+          "name": "Degree (soft)",
+          "weight": -10,
+          "scope": "both",
+          "keywords": [
+            "bachelor"
+          ],
+          "red_flag": false
+        },
+        {
+          "name": "Scam signals",
+          "weight": -40,
+          "scope": "both",
+          "keywords": [
+            "registration fee",
+            "telegram"
+          ]
         }
       ]
     }

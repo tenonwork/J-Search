@@ -44,8 +44,10 @@
     "location": "Remote (Worldwide)",
     "url": "https://remoteOK.com/remote-jobs/remote-product-engineering-lead-tether-operations-limited-1137478",
     "desc": "Lead product engineering for a remote digital finance platform using React, TypeScript, and Postgres.",
-    "stored_score": 21,
-    "stored_red_flags": [],
+    "stored_score": -19,
+    "stored_red_flags": [
+      "lead"
+    ],
     "origin": "remoteok",
     "batch_id": "20261118T121955-d9e1a4",
     "posted_at": "2026-10-10T00:00:05+00:00",
@@ -233,8 +235,10 @@
     "location": "REMOTE (Worldwide)",
     "url": "https://tether.recruitee.com/o/product-engineering-lead-keet-100-remote-worldwide-12",
     "desc": "Product engineering lead for a remote peer-to-peer messaging app using React and TypeScript.",
-    "stored_score": 11,
-    "stored_red_flags": [],
+    "stored_score": -29,
+    "stored_red_flags": [
+      "lead"
+    ],
     "origin": "hn",
     "batch_id": "20261118T121955-d9e1a4",
     "posted_at": "2026-11-03T18:15:08Z",
@@ -250,8 +254,11 @@
     "location": "Remote (Worldwide)",
     "url": "https://himalayas.app/companies/xperteez-technology/jobs/sr-full-stack-software-engineer-remote-contract?utm_source=api",
     "desc": "Full-stack software engineer for a remote contract project using Python, React, TypeScript, and Postgres.",
-    "stored_score": 25,
-    "stored_red_flags": [],
+    "stored_score": -55,
+    "stored_red_flags": [
+      "sr",
+      "sr."
+    ],
     "origin": "himalayas",
     "batch_id": "20261118T121955-d9e1a4",
     "posted_at": "2026-11-15T21:54:26+00:00",
@@ -284,8 +291,10 @@
     "location": "Remote (USA)",
     "url": "https://jobicy.com/jobs/161682-tech-lead-react-python",
     "desc": "Tech lead for a remote React and Python platform team building Postgres-backed applications.",
-    "stored_score": 17,
-    "stored_red_flags": [],
+    "stored_score": -23,
+    "stored_red_flags": [
+      "lead"
+    ],
     "origin": "jobicy",
     "batch_id": "20261118T121955-d9e1a4",
     "posted_at": "2026-11-12T16:52:40+00:00",
@@ -301,8 +310,10 @@
     "location": "Remote (USA)",
     "url": "https://jobicy.com/jobs/161676-tech-lead-python",
     "desc": "Tech lead for a remote Python and AI platform team using Postgres and agentic tooling.",
-    "stored_score": 23,
-    "stored_red_flags": [],
+    "stored_score": -17,
+    "stored_red_flags": [
+      "lead"
+    ],
     "origin": "jobicy",
     "batch_id": "20261118T121955-d9e1a4",
     "posted_at": "2026-11-12T16:52:10+00:00",
@@ -335,8 +346,10 @@
     "location": "Remote (UK)",
     "url": "https://jobicy.com/jobs/161679-tech-lead-python-ai",
     "desc": "Tech lead for a remote Python and AI team building agentic tools with Postgres and MCP.",
-    "stored_score": 33,
-    "stored_red_flags": [],
+    "stored_score": -7,
+    "stored_red_flags": [
+      "lead"
+    ],
     "origin": "jobicy",
     "batch_id": "20261118T121955-d9e1a4",
     "posted_at": "2026-11-12T16:52:15+00:00",

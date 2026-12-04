@@ -2,7 +2,7 @@ import json
 import sqlite3
 import tempfile
 import unittest
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from unittest import mock
 
@@ -266,19 +266,20 @@ class FetcherDateTests(unittest.TestCase):
 
 class DashboardFreshnessTests(unittest.TestCase):
     def test_expired_rows_never_reach_the_bootstrap(self):
+        now = datetime.now(timezone.utc)
         fresh = {
             'title': 'Fresh',
             'company': 'Acme',
             'location': 'Remote',
             'url': 'https://example.com/fresh',
             'desc': '',
-            'expires_at': '2026-12-01T00:00:00+00:00',
+            'expires_at': (now + timedelta(days=30)).isoformat(),
         }
         expired = dict(
             fresh,
             title='Expired',
             url='https://example.com/expired',
-            expires_at='2026-11-01T00:00:00+00:00',
+            expires_at=(now - timedelta(days=30)).isoformat(),
         )
         with tempfile.TemporaryDirectory() as tmp:
             target = Path(tmp) / 'dashboard.html'

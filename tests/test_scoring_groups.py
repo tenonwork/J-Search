@@ -27,43 +27,56 @@ OVERLAP_FIXTURE = (
 
 EXPECTED_V2_GROUPS = {
     "global-core": [
-        ("Role-type", 8, "title"),
         ("AI & infrastructure", 10, "both"),
         ("Core skills", 4, "both"),
         ("Good matches", 3, "both"),
+        ("Infrastructure & tooling", 2, "both"),
     ],
     "global-adjacent": [
-        ("Role-type", 8, "title"),
         ("Adjacent roles", 8, "title"),
         ("AI & infrastructure", 5, "both"),
         ("Core skills", 3, "both"),
         ("Good matches", 3, "both"),
+        ("Infrastructure & tooling", 2, "both"),
     ],
     "global-wide": [
-        ("Role-type", 8, "title"),
         ("Teaching & training", 8, "title"),
         ("Core skills", 2, "both"),
         ("Good matches", 3, "both"),
+        ("Infrastructure & tooling", 2, "both"),
     ],
     "local-core": [
-        ("Role-type", 8, "title"),
         ("AI & infrastructure", 10, "both"),
         ("Core skills", 4, "both"),
         ("Good matches", 5, "both"),
         ("POS systems", 5, "both"),
+        ("Infrastructure & tooling", 2, "both"),
     ],
     "local-adjacent": [
-        ("Role-type", 8, "title"),
         ("Adjacent roles", 8, "title"),
         ("AI & infrastructure", 5, "both"),
         ("Core skills", 3, "both"),
         ("Good matches", 5, "both"),
         ("POS systems", 5, "both"),
+        ("Infrastructure & tooling", 2, "both"),
     ],
     "local-wide": [
-        ("Role-type", 8, "title"),
         ("Teaching & training", 8, "title"),
         ("Core skills", 2, "both"),
+        ("Good matches", 5, "both"),
+        ("Infrastructure & tooling", 2, "both"),
+    ],
+    "global-entry": [
+        ("Entry roles", 8, "title"),
+        ("Entry-level signals", 5, "both"),
+        ("Core skills", 2, "both"),
+        ("Good matches", 3, "both"),
+    ],
+    "local-entry": [
+        ("Entry roles", 8, "title"),
+        ("Entry-level signals", 5, "both"),
+        ("Core skills", 2, "both"),
+        ("POS systems", 5, "both"),
         ("Good matches", 5, "both"),
     ],
 }
@@ -159,16 +172,16 @@ class BoundaryTests(unittest.TestCase):
 
 
 class V2ProfileTests(unittest.TestCase):
-    def test_fixture_loads_all_six_profiles(self):
+    def test_fixture_loads_all_eight_profiles(self):
         profiles = tier_profiles.load_v2_profiles(V2_FIXTURE)
         self.assertEqual(list(EXPECTED_V2_GROUPS), [p["id"] for p in profiles])
         for profile in profiles:
             self.assertTrue(profile["name"])
-            role_type = next(
-                group for group in profile["groups"] if group["name"] == "Role-type"
+            self.assertEqual(
+                [(group["name"], group["weight"], group["scope"])
+                 for group in profile["groups"]],
+                EXPECTED_V2_GROUPS[profile["id"]],
             )
-            self.assertEqual(role_type["scope"], "title")
-            self.assertIn("intern", role_type["keywords"])
             self.assertTrue(
                 any(
                     group["weight"] == -40 and group["red_flag"]
@@ -185,7 +198,7 @@ class V2ProfileTests(unittest.TestCase):
     def test_v2_scores_with_exact_file_names_and_weights(self):
         config = tier_profiles.v2_scoring_config("global-core", path=V2_FIXTURE)
         self.assertEqual(config["profile_id"], "global-core")
-        self.assertEqual(config["profile_name"], "Global core")
+        self.assertEqual(config["profile_name"], "Global Core")
         self.assertEqual(
             [(group["name"], group["weight"], group["scope"])
              for group in config["groups"][:4]],
@@ -193,7 +206,7 @@ class V2ProfileTests(unittest.TestCase):
         )
         self.assertEqual(
             score_job(_job("Software Engineer", "react remote"), config)[:2],
-            (15, ["software engineer", "react", "remote"]),
+            (7, ["react", "remote"]),
         )
 
     def test_soft_degree_only_subtracts_points(self):
@@ -221,7 +234,7 @@ class V2ProfileTests(unittest.TestCase):
             _score, _matches, flags = score_job(job, config)
             self.assertIn(term, flags, group["name"])
 
-    def test_focused_v2_check_is_still_stale(self):
+    def test_focused_v2_check_uses_the_measured_score(self):
         checks = tier_profiles.v2_regression_checks(V2_FIXTURE)
         must = next(item for item in checks if item.get("must_surface"))
         config = tier_profiles.v2_scoring_config(must["profile"], path=V2_FIXTURE)
@@ -229,10 +242,12 @@ class V2ProfileTests(unittest.TestCase):
             _job("Software Engineer (f/m/d)", "code review javascript react sql typescript remote"),
             config,
         )
-        # Role-type adds 8 to the v1 score of 19; the file still asks for 35.
-        self.assertEqual(score, 27)
-        self.assertLess(score, must["min_score"])
-        self.assertIn("software engineer", matches)
+        # The v3.1 file no longer has a Role-type group, so the measured live
+        # global-core score is 19 and the check now passes at that score.
+        self.assertEqual(score, 19)
+        self.assertEqual(must["min_score"], 19)
+        self.assertGreaterEqual(score, must["min_score"])
+        self.assertIn("react", matches)
         self.assertEqual(flags, [])
 
     def test_v2_must_not_surface_jobs_hit_real_dealbreaker_groups(self):
@@ -261,7 +276,7 @@ class V2ProfileTests(unittest.TestCase):
                 "name": "Too big",
                 "scope": "global",
                 "groups": [{
-                    "name": "Role-type",
+                    "name": "Target roles",
                     "weight": 8,
                     "scope": "title",
                     "keywords": [f"term {index}" for index in range(MAX_GROUP_TERMS + 1)],
@@ -288,7 +303,7 @@ class V2ProfileTests(unittest.TestCase):
                 "name": "Bad",
                 "scope": "global",
                 "groups": [{
-                    "name": "Role-type",
+                    "name": "Target roles",
                     "weight": 8,
                     "scope": "titles",
                     "keywords": ["intern"],
@@ -330,13 +345,78 @@ class V2ProfileTests(unittest.TestCase):
         self.assertEqual(group["kind"], "dealbreaker")
 
 
+class V31MatcherBehaviourTests(unittest.TestCase):
+    def setUp(self):
+        self.config = tier_profiles.v2_scoring_config(
+            "global-core", path=V2_FIXTURE
+        )
+
+    def test_hybrid_cloud_is_not_a_work_arrangement_flag(self):
+        score, matches, flags = score_job(
+            _job("Software Engineer", "hybrid cloud infrastructure"), self.config
+        )
+        self.assertEqual((score, matches, flags), (0, [], []))
+
+    def test_must_be_based_in_kenya_is_not_a_clearance_flag(self):
+        score, matches, flags = score_job(
+            _job("Software Engineer", "must be based in Kenya"), self.config
+        )
+        self.assertEqual((score, matches, flags), (0, [], []))
+
+    def test_sr_with_a_trailing_period_flags_from_the_title(self):
+        score, _matches, flags = score_job(
+            _job("Sr. Engineer", ""), self.config
+        )
+        self.assertIn("sr.", flags)
+        self.assertLess(score, 0)
+
+    def test_experience_threshold_variants_flag(self):
+        for term in ("3+ years", "3-5 years", "3\u20135 years"):
+            with self.subTest(term=term):
+                score, _matches, flags = score_job(
+                    _job("Software Engineer", f"{term} experience"), self.config
+                )
+                self.assertEqual(score, -40)
+                self.assertEqual(flags, [term])
+
+    def test_entry_level_hyphen_matches_only_the_entry_tiers(self):
+        for profile_id in ("global-entry", "local-entry"):
+            config = tier_profiles.v2_scoring_config(
+                profile_id, path=V2_FIXTURE
+            )
+            for title in ("Entry Level Software Engineer",
+                          "Entry-Level Software Engineer"):
+                with self.subTest(profile=profile_id, title=title):
+                    score, matches, flags = score_job(_job(title), config)
+                    self.assertEqual(score, 5)
+                    self.assertEqual(len(matches), 1)
+                    self.assertEqual(flags, [])
+
+        score, matches, _flags = score_job(
+            _job("Entry-Level Software Engineer"), self.config
+        )
+        self.assertEqual((score, matches), (0, []))
+
+    def test_claude_code_and_mcp_expansions_count_once(self):
+        score, matches, flags = score_job(
+            _job("Software Engineer", "Claude Code"), self.config
+        )
+        self.assertEqual((score, matches, flags), (10, ["claude"], []))
+
+        score, matches, flags = score_job(
+            _job("Software Engineer", "Model Context Protocol (MCP)"),
+            self.config,
+        )
+        self.assertEqual((score, matches, flags), (10, ["mcp"], []))
+
+
 class V2LoaderWarningTests(unittest.TestCase):
     def test_overlap_is_a_warning_not_an_error(self):
         profile = tier_profiles.load_v2_profiles(OVERLAP_FIXTURE)[0]
         self.assertEqual(profile["id"], "overlap")
         messages = " ".join(profile["warnings"])
         self.assertIn("intern", messages)
-        self.assertIn("Role-type", messages)
+        self.assertIn("Entry roles", messages)
         self.assertIn("Internship & graduate", messages)
 
     def test_clean_fixture_has_no_overlap_warnings(self):

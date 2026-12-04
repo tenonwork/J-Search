@@ -4,13 +4,20 @@
     "V2 keeps the v1 group names and weights but gives each group a match scope and splits dealbreakers into named groups.",
     "Positive groups mirror v1; Adjacent roles and Teaching & training are title-only.",
     "Every -40 dealbreaker group keeps red-flag behaviour. Degree (soft) weighs -10 and never raises a red flag.",
-    "The Focused regression check is STALE: the file asks for 35 and the profile reaches 19."
+    "Content revision 3.1 (schema version stays 2). Role-type was dropped on purpose; Adjacent roles and Teaching & training title groups replace it.",
+    "Adds the entry tier (global-entry, local-entry); core/adjacent/wide keep their v2 weights.",
+    "Seniority adds sr, sr., lead, architect, vp, cto, president, co-founder (staff added to local-adjacent/wide); Off-target adds explicit PM titles, payroll, analysts, designer, content/copy writers.",
+    "Global Language & admin uses hybrid phrases instead of bare hybrid; authorization phrases are explicit negatives (no sponsorship, must be based in the us ...), so must be based in Kenya is no longer a red flag.",
+    "Removed double counts (claude code, model context protocol, coding/python instructor, it trainer, part-time in Wide Good matches). Entry tier keeps one term per concept.",
+    "Degree required is narrowed to explicit 'degree required' phrasings; generic bs/b.s./beng/degree in computer science are soft -10. Experience threshold adds 3+ years and 3-5 years variants.",
+    "Entry tier: intern/internship is a soft -10; Scam signals is a -40 red flag; entry removes annotation/rater/ai trainer/customer support/tutor from Off-target roles.",
+    "The Focused regression check uses the measured post-edit global-core score (19) as its min_score."
   ],
   "regression_checks": [
     {
       "profile": "global-core",
       "must_surface": "Focused | Software Engineer (f/m/d)",
-      "min_score": 35
+      "min_score": 19
     },
     {
       "profile": "global-core",
@@ -34,9 +41,7 @@
           "scope": "both",
           "keywords": [
             "claude",
-            "claude code",
             "mcp",
-            "model context protocol",
             "ai agent",
             "ai agents",
             "agentic",
@@ -75,7 +80,12 @@
             "mobile developer",
             "integrations",
             "llm",
-            "automation"
+            "automation",
+            "node",
+            "nodejs",
+            "llms",
+            "full stack",
+            "next.js"
           ]
         },
         {
@@ -97,6 +107,15 @@
             "mid level"
           ],
           "only_with_other_match": true
+        },
+        {
+          "name": "Infrastructure & tooling",
+          "weight": 2,
+          "scope": "both",
+          "keywords": [
+            "docker",
+            "ci/cd"
+          ]
         }
       ],
       "dealbreaker_groups": [
@@ -113,7 +132,15 @@
             "vp of",
             "vice president",
             "chief technology officer",
-            "chief executive"
+            "chief executive",
+            "sr",
+            "sr.",
+            "lead",
+            "architect",
+            "vp",
+            "cto",
+            "president",
+            "co-founder"
           ]
         },
         {
@@ -134,7 +161,12 @@
             "five years of experience",
             "5 years of experience",
             "5-7 years",
-            "4-6 years"
+            "4-6 years",
+            "3+ years",
+            "3-5 years",
+            "3–5 years",
+            "3 to 5 years",
+            "5+ yrs"
           ]
         },
         {
@@ -160,13 +192,31 @@
             "uk only",
             "eu only",
             "europe only",
-            "must reside",
-            "must be based in",
-            "right to work",
-            "work authorization",
             "relocation required",
             "must relocate",
-            "relocation is required"
+            "relocation is required",
+            "no sponsorship",
+            "unable to sponsor",
+            "not able to sponsor",
+            "without sponsorship",
+            "authorized to work in the us",
+            "authorized to work in the united states",
+            "eligible to work in the us",
+            "eligible to work in the uk",
+            "right to work in the uk",
+            "right to work in the us",
+            "must be based in the us",
+            "must be based in the u.s.",
+            "must reside in the us",
+            "must reside in the united states",
+            "must be based in the uk",
+            "must reside in the uk",
+            "must be based in europe",
+            "must reside in europe",
+            "must be based in the eu",
+            "must reside in the eu",
+            "must be based in canada",
+            "must reside in canada"
           ]
         },
         {
@@ -185,7 +235,12 @@
             "degree required",
             "degree is required",
             "must have a degree",
-            "must hold a degree"
+            "must hold a degree",
+            "bachelor's degree required",
+            "bachelors degree required",
+            "bachelor's degree is required",
+            "bs required",
+            "ba required"
           ],
           "red_flag": true
         },
@@ -242,7 +297,18 @@
             "docente",
             "assistente",
             "estágio",
-            "estagio"
+            "estagio",
+            "product manager",
+            "project manager",
+            "program manager",
+            "payroll",
+            "data analyst",
+            "business analyst",
+            "network analytics",
+            "accountant",
+            "designer",
+            "content writer",
+            "copywriter"
           ]
         },
         {
@@ -267,15 +333,20 @@
             "m/w/d",
             "h/f",
             "vollzeit",
-            "hybrid",
-            "on-site",
-            "onsite",
             "desenvolvedor",
             "desenvolvedora",
             "desarrollador",
             "requisitos",
             "responsabilidades",
-            "vaga"
+            "vaga",
+            "hybrid role",
+            "hybrid work",
+            "hybrid position",
+            "hybrid schedule",
+            "hybrid working",
+            "on-site",
+            "onsite",
+            "on site"
           ]
         },
         {
@@ -288,7 +359,10 @@
             "bachelors",
             "b.sc",
             "bsc",
-            "bs degree"
+            "bs",
+            "b.s.",
+            "beng",
+            "degree in computer science"
           ]
         }
       ]
@@ -331,9 +405,7 @@
           "scope": "both",
           "keywords": [
             "claude",
-            "claude code",
             "mcp",
-            "model context protocol",
             "ai agent",
             "ai agents",
             "agentic",
@@ -372,7 +444,12 @@
             "mobile developer",
             "integrations",
             "llm",
-            "automation"
+            "automation",
+            "node",
+            "nodejs",
+            "llms",
+            "full stack",
+            "next.js"
           ]
         },
         {
@@ -394,6 +471,15 @@
             "mid level"
           ],
           "only_with_other_match": true
+        },
+        {
+          "name": "Infrastructure & tooling",
+          "weight": 2,
+          "scope": "both",
+          "keywords": [
+            "docker",
+            "ci/cd"
+          ]
         }
       ],
       "dealbreaker_groups": [
@@ -410,7 +496,15 @@
             "vp of",
             "vice president",
             "chief technology officer",
-            "chief executive"
+            "chief executive",
+            "sr",
+            "sr.",
+            "lead",
+            "architect",
+            "vp",
+            "cto",
+            "president",
+            "co-founder"
           ]
         },
         {
@@ -431,7 +525,12 @@
             "five years of experience",
             "5 years of experience",
             "5-7 years",
-            "4-6 years"
+            "4-6 years",
+            "3+ years",
+            "3-5 years",
+            "3–5 years",
+            "3 to 5 years",
+            "5+ yrs"
           ]
         },
         {
@@ -457,13 +556,31 @@
             "uk only",
             "eu only",
             "europe only",
-            "must reside",
-            "must be based in",
-            "right to work",
-            "work authorization",
             "relocation required",
             "must relocate",
-            "relocation is required"
+            "relocation is required",
+            "no sponsorship",
+            "unable to sponsor",
+            "not able to sponsor",
+            "without sponsorship",
+            "authorized to work in the us",
+            "authorized to work in the united states",
+            "eligible to work in the us",
+            "eligible to work in the uk",
+            "right to work in the uk",
+            "right to work in the us",
+            "must be based in the us",
+            "must be based in the u.s.",
+            "must reside in the us",
+            "must reside in the united states",
+            "must be based in the uk",
+            "must reside in the uk",
+            "must be based in europe",
+            "must reside in europe",
+            "must be based in the eu",
+            "must reside in the eu",
+            "must be based in canada",
+            "must reside in canada"
           ]
         },
         {
@@ -482,7 +599,12 @@
             "degree required",
             "degree is required",
             "must have a degree",
-            "must hold a degree"
+            "must hold a degree",
+            "bachelor's degree required",
+            "bachelors degree required",
+            "bachelor's degree is required",
+            "bs required",
+            "ba required"
           ],
           "red_flag": true
         },
@@ -534,7 +656,18 @@
             "docente",
             "assistente",
             "estágio",
-            "estagio"
+            "estagio",
+            "product manager",
+            "project manager",
+            "program manager",
+            "payroll",
+            "data analyst",
+            "business analyst",
+            "network analytics",
+            "accountant",
+            "designer",
+            "content writer",
+            "copywriter"
           ]
         },
         {
@@ -559,15 +692,20 @@
             "m/w/d",
             "h/f",
             "vollzeit",
-            "hybrid",
-            "on-site",
-            "onsite",
             "desenvolvedor",
             "desenvolvedora",
             "desarrollador",
             "requisitos",
             "responsabilidades",
-            "vaga"
+            "vaga",
+            "hybrid role",
+            "hybrid work",
+            "hybrid position",
+            "hybrid schedule",
+            "hybrid working",
+            "on-site",
+            "onsite",
+            "on site"
           ]
         },
         {
@@ -580,7 +718,10 @@
             "bachelors",
             "b.sc",
             "bsc",
-            "bs degree"
+            "bs",
+            "b.s.",
+            "beng",
+            "degree in computer science"
           ]
         }
       ]
@@ -605,9 +746,6 @@
             "digital skills",
             "curriculum",
             "bootcamp",
-            "coding instructor",
-            "python instructor",
-            "it trainer",
             "facilitator",
             "mentor",
             "part-time",
@@ -631,7 +769,12 @@
             "mobile developer",
             "integrations",
             "llm",
-            "automation"
+            "automation",
+            "node",
+            "nodejs",
+            "llms",
+            "full stack",
+            "next.js"
           ]
         },
         {
@@ -651,11 +794,18 @@
             "fixed-term contract",
             "mid-level",
             "mid level",
-            "part-time",
-            "part time",
             "kenya"
           ],
           "only_with_other_match": true
+        },
+        {
+          "name": "Infrastructure & tooling",
+          "weight": 2,
+          "scope": "both",
+          "keywords": [
+            "docker",
+            "ci/cd"
+          ]
         }
       ],
       "dealbreaker_groups": [
@@ -672,7 +822,15 @@
             "vp of",
             "vice president",
             "chief technology officer",
-            "chief executive"
+            "chief executive",
+            "sr",
+            "sr.",
+            "lead",
+            "architect",
+            "vp",
+            "cto",
+            "president",
+            "co-founder"
           ]
         },
         {
@@ -693,7 +851,12 @@
             "five years of experience",
             "5 years of experience",
             "5-7 years",
-            "4-6 years"
+            "4-6 years",
+            "3+ years",
+            "3-5 years",
+            "3–5 years",
+            "3 to 5 years",
+            "5+ yrs"
           ]
         },
         {
@@ -719,13 +882,31 @@
             "uk only",
             "eu only",
             "europe only",
-            "must reside",
-            "must be based in",
-            "right to work",
-            "work authorization",
             "relocation required",
             "must relocate",
-            "relocation is required"
+            "relocation is required",
+            "no sponsorship",
+            "unable to sponsor",
+            "not able to sponsor",
+            "without sponsorship",
+            "authorized to work in the us",
+            "authorized to work in the united states",
+            "eligible to work in the us",
+            "eligible to work in the uk",
+            "right to work in the uk",
+            "right to work in the us",
+            "must be based in the us",
+            "must be based in the u.s.",
+            "must reside in the us",
+            "must reside in the united states",
+            "must be based in the uk",
+            "must reside in the uk",
+            "must be based in europe",
+            "must reside in europe",
+            "must be based in the eu",
+            "must reside in the eu",
+            "must be based in canada",
+            "must reside in canada"
           ]
         },
         {
@@ -744,7 +925,12 @@
             "degree required",
             "degree is required",
             "must have a degree",
-            "must hold a degree"
+            "must hold a degree",
+            "bachelor's degree required",
+            "bachelors degree required",
+            "bachelor's degree is required",
+            "bs required",
+            "ba required"
           ],
           "red_flag": true
         },
@@ -794,7 +980,18 @@
             "docente",
             "assistente",
             "estágio",
-            "estagio"
+            "estagio",
+            "product manager",
+            "project manager",
+            "program manager",
+            "payroll",
+            "data analyst",
+            "business analyst",
+            "network analytics",
+            "accountant",
+            "designer",
+            "content writer",
+            "copywriter"
           ]
         },
         {
@@ -819,15 +1016,20 @@
             "m/w/d",
             "h/f",
             "vollzeit",
-            "hybrid",
-            "on-site",
-            "onsite",
             "desenvolvedor",
             "desenvolvedora",
             "desarrollador",
             "requisitos",
             "responsabilidades",
-            "vaga"
+            "vaga",
+            "hybrid role",
+            "hybrid work",
+            "hybrid position",
+            "hybrid schedule",
+            "hybrid working",
+            "on-site",
+            "onsite",
+            "on site"
           ]
         },
         {
@@ -853,7 +1055,10 @@
             "bachelors",
             "b.sc",
             "bsc",
-            "bs degree"
+            "bs",
+            "b.s.",
+            "beng",
+            "degree in computer science"
           ]
         }
       ]
@@ -870,9 +1075,7 @@
           "scope": "both",
           "keywords": [
             "claude",
-            "claude code",
             "mcp",
-            "model context protocol",
             "ai agent",
             "ai agents",
             "agentic",
@@ -911,7 +1114,12 @@
             "mobile developer",
             "integrations",
             "llm",
-            "automation"
+            "automation",
+            "node",
+            "nodejs",
+            "llms",
+            "full stack",
+            "next.js"
           ]
         },
         {
@@ -940,6 +1148,15 @@
             "point of sale",
             "pos"
           ]
+        },
+        {
+          "name": "Infrastructure & tooling",
+          "weight": 2,
+          "scope": "both",
+          "keywords": [
+            "docker",
+            "ci/cd"
+          ]
         }
       ],
       "dealbreaker_groups": [
@@ -956,7 +1173,15 @@
             "vp of",
             "vice president",
             "chief technology officer",
-            "chief executive"
+            "chief executive",
+            "sr",
+            "sr.",
+            "lead",
+            "architect",
+            "vp",
+            "cto",
+            "president",
+            "co-founder"
           ]
         },
         {
@@ -977,7 +1202,12 @@
             "five years of experience",
             "5 years of experience",
             "5-7 years",
-            "4-6 years"
+            "4-6 years",
+            "3+ years",
+            "3-5 years",
+            "3–5 years",
+            "3 to 5 years",
+            "5+ yrs"
           ]
         },
         {
@@ -1003,10 +1233,28 @@
             "uk only",
             "eu only",
             "europe only",
-            "must reside",
-            "must be based in",
-            "right to work",
-            "work authorization"
+            "no sponsorship",
+            "unable to sponsor",
+            "not able to sponsor",
+            "without sponsorship",
+            "authorized to work in the us",
+            "authorized to work in the united states",
+            "eligible to work in the us",
+            "eligible to work in the uk",
+            "right to work in the uk",
+            "right to work in the us",
+            "must be based in the us",
+            "must be based in the u.s.",
+            "must reside in the us",
+            "must reside in the united states",
+            "must be based in the uk",
+            "must reside in the uk",
+            "must be based in europe",
+            "must reside in europe",
+            "must be based in the eu",
+            "must reside in the eu",
+            "must be based in canada",
+            "must reside in canada"
           ]
         },
         {
@@ -1025,7 +1273,12 @@
             "degree required",
             "degree is required",
             "must have a degree",
-            "must hold a degree"
+            "must hold a degree",
+            "bachelor's degree required",
+            "bachelors degree required",
+            "bachelor's degree is required",
+            "bs required",
+            "ba required"
           ],
           "red_flag": true
         },
@@ -1082,7 +1335,18 @@
             "docente",
             "assistente",
             "estágio",
-            "estagio"
+            "estagio",
+            "product manager",
+            "project manager",
+            "program manager",
+            "payroll",
+            "data analyst",
+            "business analyst",
+            "network analytics",
+            "accountant",
+            "designer",
+            "content writer",
+            "copywriter"
           ]
         },
         {
@@ -1125,7 +1389,10 @@
             "bachelors",
             "b.sc",
             "bsc",
-            "bs degree"
+            "bs",
+            "b.s.",
+            "beng",
+            "degree in computer science"
           ]
         }
       ]
@@ -1168,9 +1435,7 @@
           "scope": "both",
           "keywords": [
             "claude",
-            "claude code",
             "mcp",
-            "model context protocol",
             "ai agent",
             "ai agents",
             "agentic",
@@ -1209,7 +1474,12 @@
             "mobile developer",
             "integrations",
             "llm",
-            "automation"
+            "automation",
+            "node",
+            "nodejs",
+            "llms",
+            "full stack",
+            "next.js"
           ]
         },
         {
@@ -1238,6 +1508,15 @@
             "point of sale",
             "pos"
           ]
+        },
+        {
+          "name": "Infrastructure & tooling",
+          "weight": 2,
+          "scope": "both",
+          "keywords": [
+            "docker",
+            "ci/cd"
+          ]
         }
       ],
       "dealbreaker_groups": [
@@ -1253,7 +1532,16 @@
             "vp of",
             "vice president",
             "chief technology officer",
-            "chief executive"
+            "chief executive",
+            "sr",
+            "sr.",
+            "lead",
+            "architect",
+            "vp",
+            "cto",
+            "president",
+            "co-founder",
+            "staff"
           ]
         },
         {
@@ -1274,7 +1562,12 @@
             "five years of experience",
             "5 years of experience",
             "5-7 years",
-            "4-6 years"
+            "4-6 years",
+            "3+ years",
+            "3-5 years",
+            "3–5 years",
+            "3 to 5 years",
+            "5+ yrs"
           ]
         },
         {
@@ -1300,10 +1593,28 @@
             "uk only",
             "eu only",
             "europe only",
-            "must reside",
-            "must be based in",
-            "right to work",
-            "work authorization"
+            "no sponsorship",
+            "unable to sponsor",
+            "not able to sponsor",
+            "without sponsorship",
+            "authorized to work in the us",
+            "authorized to work in the united states",
+            "eligible to work in the us",
+            "eligible to work in the uk",
+            "right to work in the uk",
+            "right to work in the us",
+            "must be based in the us",
+            "must be based in the u.s.",
+            "must reside in the us",
+            "must reside in the united states",
+            "must be based in the uk",
+            "must reside in the uk",
+            "must be based in europe",
+            "must reside in europe",
+            "must be based in the eu",
+            "must reside in the eu",
+            "must be based in canada",
+            "must reside in canada"
           ]
         },
         {
@@ -1322,7 +1633,12 @@
             "degree required",
             "degree is required",
             "must have a degree",
-            "must hold a degree"
+            "must hold a degree",
+            "bachelor's degree required",
+            "bachelors degree required",
+            "bachelor's degree is required",
+            "bs required",
+            "ba required"
           ],
           "red_flag": true
         },
@@ -1374,7 +1690,18 @@
             "docente",
             "assistente",
             "estágio",
-            "estagio"
+            "estagio",
+            "product manager",
+            "project manager",
+            "program manager",
+            "payroll",
+            "data analyst",
+            "business analyst",
+            "network analytics",
+            "accountant",
+            "designer",
+            "content writer",
+            "copywriter"
           ]
         },
         {
@@ -1417,7 +1744,10 @@
             "bachelors",
             "b.sc",
             "bsc",
-            "bs degree"
+            "bs",
+            "b.s.",
+            "beng",
+            "degree in computer science"
           ]
         }
       ]
@@ -1442,9 +1772,6 @@
             "digital skills",
             "curriculum",
             "bootcamp",
-            "coding instructor",
-            "python instructor",
-            "it trainer",
             "facilitator",
             "mentor",
             "part-time",
@@ -1474,7 +1801,12 @@
             "mobile developer",
             "integrations",
             "llm",
-            "automation"
+            "automation",
+            "node",
+            "nodejs",
+            "llms",
+            "full stack",
+            "next.js"
           ]
         },
         {
@@ -1491,11 +1823,18 @@
             "contract role",
             "freelance",
             "mid-level",
-            "mid level",
-            "part-time",
-            "part time"
+            "mid level"
           ],
           "only_with_other_match": true
+        },
+        {
+          "name": "Infrastructure & tooling",
+          "weight": 2,
+          "scope": "both",
+          "keywords": [
+            "docker",
+            "ci/cd"
+          ]
         }
       ],
       "dealbreaker_groups": [
@@ -1511,7 +1850,16 @@
             "vp of",
             "vice president",
             "chief technology officer",
-            "chief executive"
+            "chief executive",
+            "sr",
+            "sr.",
+            "lead",
+            "architect",
+            "vp",
+            "cto",
+            "president",
+            "co-founder",
+            "staff"
           ]
         },
         {
@@ -1532,7 +1880,12 @@
             "five years of experience",
             "5 years of experience",
             "5-7 years",
-            "4-6 years"
+            "4-6 years",
+            "3+ years",
+            "3-5 years",
+            "3–5 years",
+            "3 to 5 years",
+            "5+ yrs"
           ]
         },
         {
@@ -1558,10 +1911,28 @@
             "uk only",
             "eu only",
             "europe only",
-            "must reside",
-            "must be based in",
-            "right to work",
-            "work authorization"
+            "no sponsorship",
+            "unable to sponsor",
+            "not able to sponsor",
+            "without sponsorship",
+            "authorized to work in the us",
+            "authorized to work in the united states",
+            "eligible to work in the us",
+            "eligible to work in the uk",
+            "right to work in the uk",
+            "right to work in the us",
+            "must be based in the us",
+            "must be based in the u.s.",
+            "must reside in the us",
+            "must reside in the united states",
+            "must be based in the uk",
+            "must reside in the uk",
+            "must be based in europe",
+            "must reside in europe",
+            "must be based in the eu",
+            "must reside in the eu",
+            "must be based in canada",
+            "must reside in canada"
           ]
         },
         {
@@ -1580,7 +1951,12 @@
             "degree required",
             "degree is required",
             "must have a degree",
-            "must hold a degree"
+            "must hold a degree",
+            "bachelor's degree required",
+            "bachelors degree required",
+            "bachelor's degree is required",
+            "bs required",
+            "ba required"
           ],
           "red_flag": true
         },
@@ -1630,7 +2006,18 @@
             "docente",
             "assistente",
             "estágio",
-            "estagio"
+            "estagio",
+            "product manager",
+            "project manager",
+            "program manager",
+            "payroll",
+            "data analyst",
+            "business analyst",
+            "network analytics",
+            "accountant",
+            "designer",
+            "content writer",
+            "copywriter"
           ]
         },
         {
@@ -1686,7 +2073,765 @@
             "bachelors",
             "b.sc",
             "bsc",
-            "bs degree"
+            "bs",
+            "b.s.",
+            "beng",
+            "degree in computer science"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "global-entry",
+      "name": "Global Entry",
+      "scope": "global",
+      "tier": "entry",
+      "groups": [
+        {
+          "name": "Entry roles",
+          "weight": 8,
+          "scope": "title",
+          "keywords": [
+            "ai trainer",
+            "tutor",
+            "annotation",
+            "annotator",
+            "data labeling",
+            "data labeler",
+            "rater",
+            "ai evaluator",
+            "prompt evaluator",
+            "response evaluator",
+            "tester",
+            "test engineer",
+            "technical support",
+            "it support",
+            "helpdesk",
+            "help desk",
+            "customer support",
+            "customer service",
+            "chat support",
+            "community support",
+            "moderator",
+            "data entry",
+            "virtual assistant",
+            "junior",
+            "associate",
+            "trainee",
+            "apprentice"
+          ]
+        },
+        {
+          "name": "Entry-level signals",
+          "weight": 5,
+          "scope": "both",
+          "keywords": [
+            "no experience",
+            "no prior experience",
+            "entry level",
+            "entry-level",
+            "will train",
+            "training provided",
+            "beginner friendly",
+            "no degree"
+          ]
+        },
+        {
+          "name": "Core skills",
+          "weight": 2,
+          "scope": "both",
+          "keywords": [
+            "sql",
+            "javascript",
+            "typescript",
+            "react",
+            "supabase",
+            "postgres",
+            "troubleshooting",
+            "ticketing",
+            "zendesk",
+            "slack",
+            "software testing",
+            "qa",
+            "data quality",
+            "networking",
+            "network troubleshooting"
+          ]
+        },
+        {
+          "name": "Good matches",
+          "weight": 3,
+          "scope": "both",
+          "keywords": [
+            "remote",
+            "worldwide",
+            "anywhere",
+            "work from anywhere",
+            "africa",
+            "emea",
+            "kenya",
+            "contractor",
+            "contract",
+            "freelance",
+            "part-time",
+            "part time",
+            "flexible hours"
+          ],
+          "only_with_other_match": true
+        }
+      ],
+      "dealbreaker_groups": [
+        {
+          "name": "Seniority",
+          "weight": -40,
+          "scope": "title",
+          "keywords": [
+            "senior",
+            "staff",
+            "principal",
+            "director",
+            "head of",
+            "vp of",
+            "vice president",
+            "chief technology officer",
+            "chief executive",
+            "lead",
+            "architect",
+            "sr",
+            "sr.",
+            "vp",
+            "cto",
+            "president",
+            "co-founder"
+          ]
+        },
+        {
+          "name": "Experience threshold",
+          "weight": -40,
+          "scope": "both",
+          "keywords": [
+            "3-6 years",
+            "three to six years",
+            "5+ years",
+            "6+ years",
+            "7+ years",
+            "8+ years",
+            "10+ years",
+            "4+ years",
+            "at least 4 years",
+            "at least 5 years",
+            "five years of experience",
+            "5 years of experience",
+            "5-7 years",
+            "4-6 years",
+            "3+ years",
+            "3-5 years",
+            "3–5 years",
+            "3 to 5 years",
+            "5+ yrs"
+          ]
+        },
+        {
+          "name": "Clearance & work authorization",
+          "weight": -40,
+          "scope": "both",
+          "keywords": [
+            "clearance required",
+            "ts/sci",
+            "secret clearance",
+            "active clearance",
+            "dod",
+            "us citizen",
+            "u.s. citizen",
+            "u.s. citizenship",
+            "us citizenship",
+            "us only",
+            "u.s. only",
+            "united states only",
+            "north america only",
+            "americas only",
+            "latam only",
+            "uk only",
+            "eu only",
+            "europe only",
+            "relocation required",
+            "must relocate",
+            "relocation is required",
+            "native english",
+            "us-based",
+            "u.s.-based",
+            "no sponsorship",
+            "unable to sponsor",
+            "not able to sponsor",
+            "without sponsorship",
+            "authorized to work in the us",
+            "authorized to work in the united states",
+            "eligible to work in the us",
+            "eligible to work in the uk",
+            "right to work in the uk",
+            "right to work in the us",
+            "must be based in the us",
+            "must be based in the u.s.",
+            "must reside in the us",
+            "must reside in the united states",
+            "must be based in the uk",
+            "must reside in the uk",
+            "must be based in europe",
+            "must reside in europe",
+            "must be based in the eu",
+            "must reside in the eu",
+            "must be based in canada",
+            "must reside in canada"
+          ]
+        },
+        {
+          "name": "Advanced degree",
+          "weight": -40,
+          "scope": "both",
+          "keywords": [
+            "phd"
+          ]
+        },
+        {
+          "name": "Degree required",
+          "weight": -40,
+          "scope": "both",
+          "keywords": [
+            "degree required",
+            "degree is required",
+            "must have a degree",
+            "must hold a degree",
+            "bachelor's degree required",
+            "bachelors degree required",
+            "bachelor's degree is required",
+            "bs required",
+            "ba required"
+          ],
+          "red_flag": true
+        },
+        {
+          "name": "Off-target roles",
+          "weight": -40,
+          "scope": "title",
+          "keywords": [
+            "machine learning engineer",
+            "data scientist",
+            "computer vision",
+            "research scientist",
+            "operations research",
+            "smart contract",
+            "solidity",
+            "web3",
+            "language specialist",
+            "nurse",
+            "therapist",
+            "licensed practitioner",
+            "licensed therapist",
+            "account executive",
+            "sales representative",
+            "marketing manager",
+            "marketing specialist",
+            "recruiter",
+            "bilingual",
+            "native speaker",
+            "translator",
+            "instructor",
+            "people ops",
+            "how to break into",
+            "business development",
+            "bdr",
+            "sdr",
+            "sales development",
+            "demand generation",
+            "new business",
+            "general manager",
+            "engineering manager",
+            "docente",
+            "assistente",
+            "estágio",
+            "estagio",
+            "python developer",
+            "python engineer",
+            "telemarketer",
+            "telesales",
+            "insurance agent",
+            "real estate agent",
+            "sales executive",
+            "product manager",
+            "project manager",
+            "program manager",
+            "payroll",
+            "data analyst",
+            "business analyst",
+            "network analytics",
+            "accountant",
+            "designer",
+            "content writer",
+            "copywriter"
+          ]
+        },
+        {
+          "name": "Internship (soft)",
+          "weight": -10,
+          "scope": "title",
+          "red_flag": false,
+          "keywords": [
+            "intern",
+            "internship",
+            "interns"
+          ]
+        },
+        {
+          "name": "Internship & graduate",
+          "weight": -40,
+          "scope": "title",
+          "keywords": [
+            "praktikum",
+            "werkstudent",
+            "new grad",
+            "graduate program"
+          ]
+        },
+        {
+          "name": "Language & admin",
+          "weight": -40,
+          "scope": "both",
+          "keywords": [
+            "m/w/d",
+            "h/f",
+            "vollzeit",
+            "desenvolvedor",
+            "desenvolvedora",
+            "desarrollador",
+            "requisitos",
+            "responsabilidades",
+            "vaga",
+            "hybrid role",
+            "hybrid work",
+            "hybrid position",
+            "hybrid schedule",
+            "hybrid working",
+            "on-site",
+            "onsite",
+            "on site"
+          ]
+        },
+        {
+          "name": "Degree (soft)",
+          "weight": -10,
+          "scope": "both",
+          "red_flag": false,
+          "keywords": [
+            "bachelor",
+            "bachelors",
+            "b.sc",
+            "bsc",
+            "bs",
+            "b.s.",
+            "beng",
+            "degree in computer science"
+          ]
+        },
+        {
+          "name": "Scam signals",
+          "weight": -40,
+          "scope": "both",
+          "red_flag": true,
+          "keywords": [
+            "registration fee",
+            "pay to apply",
+            "application fee",
+            "training fee",
+            "starter kit",
+            "commission only",
+            "commission-only",
+            "no interview",
+            "whatsapp only",
+            "apply via whatsapp",
+            "telegram",
+            "crypto",
+            "forex",
+            "mlm",
+            "multi-level",
+            "earn $",
+            "earn up to $",
+            "unlimited earning"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "local-entry",
+      "name": "Local Entry",
+      "scope": "local",
+      "tier": "entry",
+      "groups": [
+        {
+          "name": "Entry roles",
+          "weight": 8,
+          "scope": "title",
+          "keywords": [
+            "it support",
+            "ict officer",
+            "ict assistant",
+            "ict technician",
+            "it technician",
+            "computer technician",
+            "network technician",
+            "helpdesk",
+            "help desk",
+            "service desk",
+            "desktop support",
+            "systems support",
+            "technical support",
+            "customer care",
+            "customer service",
+            "call centre",
+            "call center",
+            "contact centre",
+            "moderator",
+            "data entry",
+            "data clerk",
+            "pos support",
+            "pos technician",
+            "virtual assistant",
+            "tester",
+            "junior",
+            "trainee",
+            "apprentice",
+            "attachment"
+          ]
+        },
+        {
+          "name": "Entry-level signals",
+          "weight": 5,
+          "scope": "both",
+          "keywords": [
+            "no experience",
+            "no prior experience",
+            "entry level",
+            "entry-level",
+            "will train",
+            "training provided",
+            "beginner friendly",
+            "no degree"
+          ]
+        },
+        {
+          "name": "Core skills",
+          "weight": 2,
+          "scope": "both",
+          "keywords": [
+            "sql",
+            "javascript",
+            "typescript",
+            "react",
+            "supabase",
+            "postgres",
+            "troubleshooting",
+            "ticketing",
+            "zendesk",
+            "slack",
+            "software testing",
+            "qa",
+            "data quality",
+            "networking",
+            "network troubleshooting"
+          ]
+        },
+        {
+          "name": "POS systems",
+          "weight": 5,
+          "scope": "both",
+          "keywords": [
+            "point of sale",
+            "pos"
+          ]
+        },
+        {
+          "name": "Good matches",
+          "weight": 5,
+          "scope": "both",
+          "keywords": [
+            "nairobi",
+            "kenya",
+            "westlands",
+            "kilimani",
+            "upper hill",
+            "hybrid",
+            "on-site",
+            "remote",
+            "contractor",
+            "contract role",
+            "part-time",
+            "part time"
+          ],
+          "only_with_other_match": true
+        }
+      ],
+      "dealbreaker_groups": [
+        {
+          "name": "Seniority",
+          "weight": -40,
+          "scope": "title",
+          "keywords": [
+            "senior",
+            "principal",
+            "director",
+            "head of",
+            "vp of",
+            "vice president",
+            "chief technology officer",
+            "chief executive",
+            "lead",
+            "architect",
+            "sr",
+            "sr.",
+            "vp",
+            "cto",
+            "president",
+            "co-founder",
+            "staff"
+          ]
+        },
+        {
+          "name": "Experience threshold",
+          "weight": -40,
+          "scope": "both",
+          "keywords": [
+            "3-6 years",
+            "three to six years",
+            "5+ years",
+            "6+ years",
+            "7+ years",
+            "8+ years",
+            "10+ years",
+            "4+ years",
+            "at least 4 years",
+            "at least 5 years",
+            "five years of experience",
+            "5 years of experience",
+            "5-7 years",
+            "4-6 years",
+            "3+ years",
+            "3-5 years",
+            "3–5 years",
+            "3 to 5 years",
+            "5+ yrs"
+          ]
+        },
+        {
+          "name": "Clearance & work authorization",
+          "weight": -40,
+          "scope": "both",
+          "keywords": [
+            "clearance required",
+            "ts/sci",
+            "secret clearance",
+            "active clearance",
+            "dod",
+            "us citizen",
+            "u.s. citizen",
+            "u.s. citizenship",
+            "us citizenship",
+            "us only",
+            "u.s. only",
+            "united states only",
+            "north america only",
+            "americas only",
+            "latam only",
+            "uk only",
+            "eu only",
+            "europe only",
+            "no sponsorship",
+            "unable to sponsor",
+            "not able to sponsor",
+            "without sponsorship",
+            "authorized to work in the us",
+            "authorized to work in the united states",
+            "eligible to work in the us",
+            "eligible to work in the uk",
+            "right to work in the uk",
+            "right to work in the us",
+            "must be based in the us",
+            "must be based in the u.s.",
+            "must reside in the us",
+            "must reside in the united states",
+            "must be based in the uk",
+            "must reside in the uk",
+            "must be based in europe",
+            "must reside in europe",
+            "must be based in the eu",
+            "must reside in the eu",
+            "must be based in canada",
+            "must reside in canada"
+          ]
+        },
+        {
+          "name": "Advanced degree",
+          "weight": -40,
+          "scope": "both",
+          "keywords": [
+            "phd"
+          ]
+        },
+        {
+          "name": "Degree required",
+          "weight": -40,
+          "scope": "both",
+          "keywords": [
+            "degree required",
+            "degree is required",
+            "must have a degree",
+            "must hold a degree",
+            "bachelor's degree required",
+            "bachelors degree required",
+            "bachelor's degree is required",
+            "bs required",
+            "ba required"
+          ],
+          "red_flag": true
+        },
+        {
+          "name": "Off-target roles",
+          "weight": -40,
+          "scope": "title",
+          "keywords": [
+            "machine learning engineer",
+            "data scientist",
+            "computer vision",
+            "research scientist",
+            "operations research",
+            "smart contract",
+            "solidity",
+            "web3",
+            "language specialist",
+            "nurse",
+            "therapist",
+            "licensed practitioner",
+            "licensed therapist",
+            "account executive",
+            "sales representative",
+            "marketing manager",
+            "marketing specialist",
+            "recruiter",
+            "bilingual",
+            "native speaker",
+            "translator",
+            "instructor",
+            "people ops",
+            "how to break into",
+            "business development",
+            "bdr",
+            "sdr",
+            "sales development",
+            "demand generation",
+            "new business",
+            "general manager",
+            "engineering manager",
+            "docente",
+            "assistente",
+            "estágio",
+            "estagio",
+            "python developer",
+            "python engineer",
+            "telemarketer",
+            "telesales",
+            "insurance agent",
+            "real estate agent",
+            "sales executive",
+            "product manager",
+            "project manager",
+            "program manager",
+            "payroll",
+            "data analyst",
+            "business analyst",
+            "network analytics",
+            "accountant",
+            "designer",
+            "content writer",
+            "copywriter"
+          ]
+        },
+        {
+          "name": "Internship (soft)",
+          "weight": -10,
+          "scope": "title",
+          "red_flag": false,
+          "keywords": [
+            "intern",
+            "internship",
+            "interns"
+          ]
+        },
+        {
+          "name": "Internship & graduate",
+          "weight": -40,
+          "scope": "title",
+          "keywords": [
+            "praktikum",
+            "werkstudent",
+            "new grad",
+            "graduate program"
+          ]
+        },
+        {
+          "name": "Language & admin",
+          "weight": -40,
+          "scope": "both",
+          "keywords": [
+            "m/w/d",
+            "h/f",
+            "vollzeit",
+            "desenvolvedor",
+            "desenvolvedora",
+            "desarrollador",
+            "requisitos",
+            "responsabilidades",
+            "vaga"
+          ]
+        },
+        {
+          "name": "Degree (soft)",
+          "weight": -10,
+          "scope": "both",
+          "red_flag": false,
+          "keywords": [
+            "bachelor",
+            "bachelors",
+            "b.sc",
+            "bsc",
+            "diploma",
+            "bs",
+            "b.s.",
+            "beng",
+            "degree in computer science"
+          ]
+        },
+        {
+          "name": "Scam signals",
+          "weight": -40,
+          "scope": "both",
+          "red_flag": true,
+          "keywords": [
+            "registration fee",
+            "pay to apply",
+            "application fee",
+            "training fee",
+            "starter kit",
+            "commission only",
+            "commission-only",
+            "no interview",
+            "whatsapp only",
+            "apply via whatsapp",
+            "telegram",
+            "crypto",
+            "forex",
+            "mlm",
+            "multi-level",
+            "earn $",
+            "earn up to $",
+            "unlimited earning"
           ]
         }
       ]

@@ -11,7 +11,7 @@
       "tier": "core",
       "groups": [
         {
-          "name": "Role-type",
+          "name": "Entry roles",
           "weight": 8,
           "scope": "title",
           "keywords": ["intern", "engineer"]
