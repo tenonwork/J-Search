@@ -25,8 +25,7 @@ env/
 /dashboard.html
 /jsearch.db
 
-jsearch-tier-profiles.json
-jsearch-tier-profiles.v2.json
+jsearch-tier-profiles*
 jsearch-tier-profiles*.json.bak-*
 
 # Android signing material and build output must stay local
